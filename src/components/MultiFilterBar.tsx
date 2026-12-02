@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { taskTitle } from '../lib/lessons';
-import { Rows3, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import { Rows3, Search, SlidersHorizontal, Star, Trash2, X } from 'lucide-react';
 import type { BoardData, CardStatus, FilterState, ProgressFilter, TimeFilter, ViewMode } from '../types/board';
 import { classPart, normalize } from '../lib/boardLogic';
 import { LayoutMenu } from './LayoutMenu';
@@ -31,6 +31,11 @@ interface Props {
     onDelete: () => void;
     onMove: (taskId: string) => void;
     onStatus: (status: CardStatus) => void;
+    /** Chọn nhanh một nhóm bài đang hiển thị: cả lớp, theo lớp, theo tổ, theo phân loại. */
+    quick?: { group: string; label: string; ids: string[] }[];
+    onPick?: (ids: string[]) => void;
+    /** Mở hộp chấm đồng loạt (sao, điểm, lời nhận xét) cho các bài đã chọn. */
+    onGrade?: () => void;
   };
 }
 
@@ -177,14 +182,26 @@ export function MultiFilterBar({
         )}
 
         {bulk && bulk.shownCount > 0 && (
-          <div className={`flex flex-wrap items-center gap-2 rounded-2xl px-3 py-2 text-sm ${bulk.count > 0 ? 'bg-amber-100 ring-1 ring-amber-300' : 'bg-slate-50'}`} role="toolbar" aria-label="Chọn bài để xóa hoặc chuyển">
+          <div className={`flex flex-wrap items-center gap-2 rounded-2xl px-3 py-2 text-sm ${bulk.count > 0 ? 'bg-amber-100 ring-1 ring-amber-300' : 'bg-slate-50'}`} role="toolbar" aria-label="Chọn bài để chấm, chuyển hoặc xóa">
             <label className="flex cursor-pointer items-center gap-2 font-bold text-ink">
               <input type="checkbox" className="h-5 w-5 cursor-pointer accent-amber-600" checked={bulk.allShownSelected} onChange={bulk.onToggleAll} />
               Chọn tất cả {bulk.shownCount} bài đang hiển thị
             </label>
+            {bulk.quick && bulk.quick.length > 0 && bulk.onPick && (
+              <select aria-label="Chọn nhanh bài theo lớp, tổ hoặc phân loại" className="input !min-h-[38px] !w-auto max-w-full text-sm font-bold" value=""
+                onChange={(e) => { const q = bulk.quick?.[Number(e.target.value)]; if (e.target.value !== '' && q) bulk.onPick?.(q.ids); e.target.value = ''; }}>
+                <option value="">Chọn nhanh theo lớp, tổ, phân loại…</option>
+                {[...new Set(bulk.quick.map((q) => q.group))].map((grp) => (
+                  <optgroup key={grp} label={grp}>
+                    {bulk.quick?.map((q, i) => (q.group === grp ? <option key={q.label} value={i}>{q.label} ({q.ids.length} bài)</option> : null))}
+                  </optgroup>
+                ))}
+              </select>
+            )}
             {bulk.count > 0 ? (
               <>
                 <span className="font-extrabold text-amber-900" aria-live="polite">Đã chọn {bulk.count} bài</span>
+                {bulk.onGrade && <button type="button" onClick={bulk.onGrade} className="btn-primary btn-sm"><Star className="h-3.5 w-3.5" aria-hidden /> Tặng sao, cho điểm, nhận xét {bulk.count} bài</button>}
                 <select aria-label="Chuyển các bài đã chọn sang nhiệm vụ" className="input !min-h-[38px] !w-auto text-sm" value="" onChange={(e) => { if (e.target.value) bulk.onMove(e.target.value === '__none' ? '' : e.target.value); e.target.value = ''; }}>
                   <option value="">Chuyển sang nhiệm vụ…</option>
                   {bulk.tasks.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
@@ -200,7 +217,7 @@ export function MultiFilterBar({
                 <button type="button" onClick={bulk.onDelete} className="btn btn-sm border-[1.5px] border-rose-300 bg-white text-rose-700 hover:bg-rose-50"><Trash2 className="h-3.5 w-3.5" aria-hidden /> Xóa {bulk.count} bài đã chọn</button>
                 <button type="button" onClick={bulk.onClear} className="btn-ghost btn-sm ml-auto"><X className="h-3.5 w-3.5" aria-hidden /> Bỏ chọn</button>
               </>
-            ) : <span className="text-ink-2">Hoặc tích ô tròn ở góc mỗi thẻ để chọn từng bài.</span>}
+            ) : <span className="text-ink-2">Hoặc tích ô tròn ở góc mỗi thẻ để chọn từng bài, rồi chấm đồng loạt.</span>}
           </div>
         )}
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-ink-2">

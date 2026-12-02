@@ -20,6 +20,7 @@ import type { FeedbackActions } from './FeedbackPanel';
 import { getMyCardIds } from '../lib/peer';
 import { BoardMenu } from './BoardMenu';
 import { ConfirmModal } from './ConfirmModal';
+import { BulkGradeModal } from './BulkGradeModal';
 import { myCodes, rememberCode } from '../lib/editCode';
 import { DRIVE_MAX_BYTES, gatewayOf } from '../lib/drive';
 import type { CleanupReport } from '../hooks/useBoardStore';
@@ -105,7 +106,7 @@ export function BoardWorkspace({ board: savedBoard, store, role, onSelectBoard, 
   // Bảng cả khối: học sinh vào là thấy bài của lớp mình trước (lớp đã ghi ở lần nộp gần nhất); đổi lớp ở ô lọc.
   const [filters, setFilters] = useState<FilterState>(() => ({ ...EMPTY_FILTERS, unitClass: role === 'guest' && savedBoard.settings.scope === 'grade' ? classPart(loadProfile().unit) : '' }));
   const [shareTab, setShareTab] = useState<'students' | 'teachers'>('students');
-  const [modal, setModal] = useState<'post' | 'share' | 'roster' | 'resource' | 'duplicate' | 'activity' | 'gradebook' | 'details' | 'lesson' | 'task' | 'task-share' | 'task-report' | 'period' | 'training' | 'material' | 'drive' | 'edit-mine' | 'confirm-card' | 'confirm-cards' | 'confirm-lesson' | 'confirm-task' | 'confirm-material' | 'confirm-clear' | 'confirm-trash' | 'confirm-archive' | null>(null);
+  const [modal, setModal] = useState<'post' | 'share' | 'roster' | 'resource' | 'duplicate' | 'activity' | 'gradebook' | 'details' | 'lesson' | 'task' | 'task-share' | 'task-report' | 'period' | 'training' | 'material' | 'drive' | 'edit-mine' | 'confirm-card' | 'confirm-cards' | 'confirm-lesson' | 'confirm-task' | 'confirm-material' | 'confirm-clear' | 'confirm-trash' | 'confirm-archive' | 'bulk-grade' | null>(null);
   const [slideStart, setSlideStart] = useState<string | null>(null);
   // Điện thoại: cuộn xuống thì nút "Nộp bài" thu thành nút tròn để bớt che nội dung.
   const [scrolled, setScrolled] = useState(false);
@@ -500,7 +501,24 @@ export function BoardWorkspace({ board: savedBoard, store, role, onSelectBoard, 
           cardCount={filtered.filter((r) => r.card).length} simple={!canView}
           bulk={canManage ? (() => {
             const shown = filtered.flatMap((r) => (r.card ? [r.card.id] : []));
+            // Chọn nhanh trong các bài đang hiển thị: cả lớp, từng lớp (bảng cả khối), từng tổ, từng phân loại.
+            const shownCards = filtered.flatMap((r) => (r.card ? [r.card] : []));
+            const quick: { group: string; label: string; ids: string[] }[] = [];
+            const addBy = (group: string, keyOf: (c: SubmissionCard) => string, order?: string[]): void => {
+              const map = new Map<string, string[]>();
+              for (const c of shownCards) { const k = keyOf(c); if (k) map.set(k, [...(map.get(k) ?? []), c.id]); }
+              const keys = order ? order.filter((k) => map.has(k)) : [...map.keys()].sort((a, b) => a.localeCompare(b, 'vi', { numeric: true }));
+              for (const k of keys) quick.push({ group, label: k, ids: map.get(k) ?? [] });
+            };
+            quick.push({ group: 'Tất cả', label: board.mode === 'classroom' ? (board.settings.scope === 'grade' ? 'Cả khối' : 'Cả lớp') : 'Tất cả', ids: shown });
+            const classes = new Set(shownCards.map((c) => classPart(c.unit)).filter(Boolean));
+            const units = new Set(shownCards.map((c) => c.unit.trim()).filter(Boolean));
+            if (board.settings.scope === 'grade' && classes.size > 0) addBy('Theo lớp', (c) => classPart(c.unit));
+            if (units.size > 1 && !(board.settings.scope === 'grade' && units.size === classes.size)) addBy(board.mode === 'classroom' ? 'Theo tổ / nhóm' : 'Theo đơn vị', (c) => c.unit.trim());
+            addBy('Theo phân loại', (c) => ({ pending: 'Chờ duyệt', approved: 'Đã duyệt', featured: 'Tiêu biểu', needs_edit: 'Cần sửa' })[c.status], ['Chờ duyệt', 'Đã duyệt', 'Tiêu biểu', 'Cần sửa']);
+            addBy('Theo việc chấm', (c) => (c.teacherStars === undefined && c.grade === undefined && !c.teacherNote ? 'Chưa chấm' : 'Đã chấm'), ['Chưa chấm', 'Đã chấm']);
             return {
+              quick, onPick: (ids: string[]) => setPicked(new Set(ids)), onGrade: () => setModal('bulk-grade'),
               count: pickedIds.length, shownCount: shown.length, allShownSelected: shown.length > 0 && shown.every((id) => picked.has(id)),
               tasks: savedBoard.tasks.map((t) => ({ id: t.id, label: t.label })),
               onToggleAll: () => selection?.setMany(shown, !(shown.length > 0 && shown.every((id) => picked.has(id)))),
@@ -652,6 +670,11 @@ export function BoardWorkspace({ board: savedBoard, store, role, onSelectBoard, 
           onConfirm={async () => { const rep = await store.deleteCard(savedBoard.id, toDelete.card!.id, true); setModal(null); showToast(cleanupText('Đã xóa bài nộp', rep)); }}>
           <p>Bài “{toDelete.card.title}” của <b className="text-ink">{toDelete.card.authorName}</b> ({toDelete.card.unit}) sẽ bị xóa vĩnh viễn, kể cả tệp đính kèm, điểm và nhận xét. <b className="text-ink">Không thể hoàn tác.</b></p>
         </ConfirmModal>
+      )}
+      {modal === 'bulk-grade' && pickedIds.length > 0 && (
+        <BulkGradeModal cards={savedBoard.cards.filter((c) => picked.has(c.id))} isClass={board.mode === 'classroom'}
+          onStars={(id, n) => store.setTeacherStars(savedBoard.id, id, n)} onGrade={(id, g, note) => store.setGrade(savedBoard.id, id, g, note)}
+          onClose={(n) => { setModal(null); if (n > 0) { setPicked(new Set()); showToast(`Đã chấm ${n} bài.`); } }} />
       )}
       {modal === 'confirm-cards' && toDelete.cardIds && (
         <ConfirmModal title={`Xóa ${toDelete.cardIds.length} bài nộp?`} confirmLabel={`Xóa ${toDelete.cardIds.length} bài`} danger requireText="XOA" onClose={() => setModal(null)}
