@@ -10,6 +10,7 @@ import type { BoardTemplate } from './data/boardTemplates';
 import { useAccounts } from './hooks/useAccounts';
 import { useBoardStore } from './hooks/useBoardStore';
 import { AccountMenu } from './components/AccountMenu';
+import { ConfirmModal } from './components/ConfirmModal';
 import { BoardWorkspace } from './components/BoardWorkspace';
 import { LoginScreen } from './components/LoginScreen';
 import { NotificationBell } from './components/NotificationBell';
@@ -40,6 +41,12 @@ export default function App() {
   const [role, setRole] = useState<ViewerRole>('owner');
   const [creating, setCreating] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
+  // Hộp xóa tài khoản: files = số tệp trong kho (null = đang đếm), err = máy chủ chưa cài chức năng.
+  const [delAccount, setDelAccount] = useState<null | { files: number | null; err: string }>(null);
+  const openDeleteAccount = (): void => {
+    setDelAccount({ files: null, err: '' });
+    accounts.countFiles().then((n) => setDelAccount((d) => (d ? { files: n, err: '' } : d)), (e: unknown) => setDelAccount((d) => (d ? { files: 0, err: e instanceof Error ? e.message : 'Không kiểm tra được máy chủ.' } : d)));
+  };
   // Trang Tổng quan: bật sẵn khi giáo viên có nhiều bảng (từ 4 bảng của mình trở lên) để không phải chọn từng bảng.
   const [home, setHome] = useState<boolean | null>(null);
   // Trang "Công việc của tôi" (gom việc từ mọi bảng).
@@ -176,7 +183,7 @@ export default function App() {
               <button type="button" onClick={() => setCreating(true)} className={`btn-ghost ${teacherNav ? 'max-sm:!hidden' : ''}`}><Plus className="h-4 w-4" aria-hidden /><span className="hidden xl:inline">Tạo bảng</span></button>
             )}
             <AccountMenu accounts={accounts.accounts} current={accounts.current} isReal={accounts.isReal} error={accounts.error} role={role} team={board?.settings.scope === 'team'}
-              onSwitch={(a) => void accounts.switchTo(a)} onAddAnother={() => void accounts.addAnother()} onLogout={() => void accounts.logout()} onRoleChange={setRole} />
+              onSwitch={(a) => void accounts.switchTo(a)} onAddAnother={() => void accounts.addAnother()} onLogout={() => void accounts.logout()} onDeleteAccount={store.linkToken ? undefined : openDeleteAccount} onRoleChange={setRole} />
           </div>
         </div>
       </header>
@@ -216,6 +223,20 @@ export default function App() {
 
       <Suspense fallback={null}>
       {help && <SystemHelpModal isReal={accounts.isReal} initialTab={help} hasBoard={!!board && (board.access ?? 'owner') !== 'guest'} onOpenDrive={() => { setHelp(null); setMyTasks(false); setReports(false); setHome(false); setDriveRequest(true); }} onResult={setMissingParts} onClose={() => setHelp(null)} />}
+      {delAccount && accounts.current && (
+        <ConfirmModal title="Xóa hẳn tài khoản của tôi?" confirmLabel="Xóa tài khoản" danger requireText="XÓA" onClose={() => setDelAccount(null)}
+          onConfirm={async () => { if (delAccount.err) throw new Error(delAccount.err); await accounts.deleteAccount(); setDelAccount(null); }}>
+          <p>Tài khoản <b className="break-all text-ink">{accounts.current.email}</b> sẽ bị xóa khỏi Bảng tương tác.</p>
+          <ul className="list-disc space-y-1 pl-5">
+            <li><b className="text-rose-700">Mất hết:</b> mọi bảng do tài khoản này tạo (kể cả bảng đã đóng và trong thùng rác), bài nộp của học sinh, nhận xét, điểm, danh sách lớp{delAccount.files ? <> và <b className="text-ink">{delAccount.files >= 1000 ? 'hơn 1000' : delAccount.files} tệp</b> đính kèm trong kho</> : ' và tệp đính kèm trong kho'}.</li>
+            <li>Bạn bị gỡ khỏi các bảng mà người khác mời bạn cùng quản lý.</li>
+            <li>Tài khoản Google (Gmail) của bạn không bị ảnh hưởng. Sau này đăng nhập lại sẽ là tài khoản mới, trống.</li>
+          </ul>
+          <p className="font-bold text-rose-700">Không khôi phục được. Hãy tải về những gì cần giữ trước khi xóa.</p>
+          {delAccount.files === null && <p className="text-sm">Đang kiểm tra máy chủ…</p>}
+          {delAccount.err && <p role="alert" className="rounded-2xl bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900">{delAccount.err}</p>}
+        </ConfirmModal>
+      )}
       {creating && <CreateBoardModal extraTemplates={myTemplates} onCreate={createBoard} onClose={() => setCreating(false)} />}
       {archiveOpen && (
         <ArchiveManagerModal boards={owned} onClose={() => setArchiveOpen(false)} onOpen={pick}

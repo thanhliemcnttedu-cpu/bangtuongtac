@@ -38,6 +38,38 @@ export async function signOut(): Promise<void> {
   if (error) throw error;
 }
 
+const FILES_BUCKET = 'board-files';
+const NEED_SQL = 'Chức năng xóa tài khoản chưa được cài trên máy chủ. Quản trị cần chạy tệp docs/cap-nhat-xoa-tai-khoan.sql trong Supabase.';
+
+/** Số tệp trong kho thuộc các bảng của tài khoản đang đăng nhập (tối đa 1000 mỗi lần hỏi). Cũng là phép thử máy chủ đã cài hàm xóa tài khoản chưa. */
+export async function listMyAccountFiles(): Promise<string[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase.rpc('my_account_files');
+  if (error) throw new Error(error.code === 'PGRST202' || /my_account_files/.test(error.message) ? NEED_SQL : `Không đọc được danh sách tệp: ${error.message}`);
+  return ((data ?? []) as unknown[]).map((x) => (typeof x === 'string' ? x : String((x as { my_account_files?: string }).my_account_files ?? ''))).filter(Boolean);
+}
+
+/**
+ * Xóa hẳn tài khoản đang đăng nhập: dọn tệp trong kho trước (từng lô 100 tệp), rồi gọi máy chủ xóa tài khoản
+ * (các bảng, bài nộp, nhận xét của tài khoản xóa theo). Không hoàn tác được.
+ */
+export async function deleteMyAccount(email: string): Promise<void> {
+  if (!supabase) return;
+  for (let round = 0; round < 60; round += 1) {
+    const files = await listMyAccountFiles();
+    if (files.length === 0) break;
+    for (let i = 0; i < files.length; i += 100) {
+      const { data, error } = await supabase.storage.from(FILES_BUCKET).remove(files.slice(i, i + 100));
+      if (error) throw new Error(`Không xóa được tệp khỏi kho: ${error.message}. Tài khoản chưa bị xóa, bạn thử lại sau.`);
+      if (!data || data.length === 0) throw new Error('Kho tệp không cho xóa tệp của các bảng. Tài khoản chưa bị xóa; hãy báo quản trị kiểm tra chính sách kho.');
+    }
+  }
+  const { error } = await supabase.rpc('delete_my_account');
+  if (error) throw new Error(error.code === 'PGRST202' ? NEED_SQL : `Không xóa được tài khoản: ${error.message}`);
+  try { localStorage.setItem(KNOWN_KEY, JSON.stringify(loadKnownAccounts().filter((a) => a.email !== email))); } catch { /* bỏ qua */ }
+  try { await supabase.auth.signOut({ scope: 'local' }); } catch { /* phiên đã mất cùng tài khoản */ }
+}
+
 /** Danh sách Gmail đã từng đăng nhập trên trình duyệt này (chỉ email/tên, KHÔNG lưu mã phiên). */
 export function loadKnownAccounts(): GmailAccount[] {
   try {

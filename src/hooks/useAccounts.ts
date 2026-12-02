@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { GmailAccount } from '../types/board';
 import { MOCK_ACCOUNTS } from '../data/mockBoardData';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
-import { loadKnownAccounts, rememberAccount, signInWithGoogle, signOut, userToAccount } from '../lib/auth';
+import { deleteMyAccount, listMyAccountFiles, loadKnownAccounts, rememberAccount, signInWithGoogle, signOut, userToAccount } from '../lib/auth';
 
 export interface AccountsApi {
   /** true = đang dùng Supabase thật; false = tài khoản mẫu. */
@@ -12,6 +12,10 @@ export interface AccountsApi {
   switchTo: (account: GmailAccount) => Promise<void>;
   addAnother: () => Promise<void>;
   logout: () => Promise<void>;
+  /** Số tệp trong kho của tài khoản đang dùng; báo lỗi nếu máy chủ chưa cài chức năng xóa tài khoản. */
+  countFiles: () => Promise<number>;
+  /** Xóa hẳn tài khoản đang dùng cùng mọi bảng của tài khoản đó. Lỗi thì ném ra để hộp xác nhận hiện. */
+  deleteAccount: () => Promise<void>;
   error: string;
 }
 
@@ -61,5 +65,19 @@ export function useAccounts(): AccountsApi {
     await run(signOut);
   }, [run]);
 
-  return { isReal: isSupabaseConfigured, accounts, current, switchTo, addAnother, logout, error };
+  const countFiles = useCallback(async (): Promise<number> => (isSupabaseConfigured ? (await listMyAccountFiles()).length : 0), []);
+
+  const deleteAccount = useCallback(async (): Promise<void> => {
+    if (!current) return;
+    if (!isSupabaseConfigured) {
+      // Bản mẫu: chỉ bỏ tài khoản khỏi danh sách để thử luồng giao diện.
+      setAccounts((l) => l.filter((a) => a.email !== current.email));
+      setCurrent(null);
+      return;
+    }
+    await deleteMyAccount(current.email);
+    window.location.assign(window.location.origin);
+  }, [current]);
+
+  return { isReal: isSupabaseConfigured, accounts, current, switchTo, addAnother, logout, countFiles, deleteAccount, error };
 }

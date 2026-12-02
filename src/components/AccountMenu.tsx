@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, LogOut, UserPlus } from 'lucide-react';
+import { Check, ChevronDown, LogOut, Trash2, UserPlus } from 'lucide-react';
 import type { GmailAccount, ViewerRole } from '../types/board';
 import { initials } from '../lib/format';
 
@@ -14,6 +14,8 @@ interface Props {
   onSwitch: (a: GmailAccount) => void;
   onAddAnother: () => void;
   onLogout: () => void;
+  /** Mở hộp xác nhận xóa hẳn tài khoản đang dùng (không truyền thì không hiện nút). */
+  onDeleteAccount?: () => void;
   onRoleChange: (r: ViewerRole) => void;
 }
 
@@ -41,7 +43,7 @@ const TEAM_ROLES: typeof ROLES = [
   { id: 'viewonly', label: 'Khách (chỉ xem)' },
 ];
 
-export function AccountMenu({ accounts, current, isReal, error, role, team = false, onSwitch, onAddAnother, onLogout, onRoleChange }: Props) {
+export function AccountMenu({ accounts, current, isReal, error, role, team = false, onSwitch, onAddAnother, onLogout, onDeleteAccount, onRoleChange }: Props) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -91,6 +93,11 @@ export function AccountMenu({ accounts, current, isReal, error, role, team = fal
             {current && (
               <button type="button" role="menuitem" onClick={() => { onLogout(); setOpen(false); }} className="btn w-full justify-start text-rose-700 hover:bg-rose-50">
                 <LogOut className="h-4 w-4" aria-hidden /> Đăng xuất
+              </button>
+            )}
+            {current && onDeleteAccount && (
+              <button type="button" role="menuitem" onClick={() => { onDeleteAccount(); setOpen(false); }} className="btn w-full justify-start text-sm text-rose-700 hover:bg-rose-50">
+                <Trash2 className="h-4 w-4" aria-hidden /> Xóa tài khoản của tôi…
               </button>
             )}
           </div>
