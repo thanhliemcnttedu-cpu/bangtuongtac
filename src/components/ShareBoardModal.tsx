@@ -120,10 +120,14 @@ export function ShareBoardModal({ board, canManage, onChangeLinkMode, onRegenera
 
   return (
     <ModalShell title="Chia sẻ bảng" onClose={onClose} maxWidth="max-w-5xl">
-      <div role="tablist" aria-label="Chia sẻ với ai" className="mb-4 grid grid-cols-2 gap-1 rounded-full bg-brand-50 p-1">
-        {([['students', 'Học sinh · Link & QR'], ['teachers', `Giáo viên · ${(board.collaborators?.length ?? 0) + 1} người`]] as const).map(([id, label]) => (
+      {/* Mỗi mục một màu (học sinh: xanh dương, giáo viên: xanh lá); mục đang mở tô đậm và nổi lên. */}
+      <div role="tablist" aria-label="Chia sẻ với ai" className="mb-4 grid grid-cols-2 gap-2">
+        {([
+          ['students', 'Học sinh · Link & QR', 'bg-brand-700 text-white ring-brand-700', 'bg-brand-50 text-brand-800 ring-brand-200 hover:bg-brand-100'],
+          ['teachers', `Giáo viên · ${(board.collaborators?.length ?? 0) + 1} người`, 'bg-emerald-700 text-white ring-emerald-700', 'bg-emerald-50 text-emerald-800 ring-emerald-200 hover:bg-emerald-100'],
+        ] as const).map(([id, label, on, off]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-            className={`btn btn-sm !min-h-[40px] max-lg:!min-h-[44px] ${tab === id ? 'bg-white text-brand-700 shadow-soft' : 'text-ink-2'}`}>{label}</button>
+            className={`btn btn-sm !min-h-[44px] ring-2 transition ${tab === id ? `${on} -translate-y-0.5 font-extrabold shadow-lg` : `${off} opacity-80`}`}>{label}</button>
         ))}
       </div>
       {tab === 'teachers' && <TeacherSharePanel board={board} access={access} myEmail={myEmail} onInvite={onInvite} onChangeRole={onChangeRole} onRemove={onRemove} onLeave={onLeave} knownEmails={knownEmails} />}
