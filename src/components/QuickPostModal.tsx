@@ -259,14 +259,14 @@ export function QuickPostModal({ board, initialName = '', initialUnit = '', init
         {/* Trên điện thoại nút Nộp bài dính ở đáy hộp: em không phải cuộn xuống tận cuối mới tìm thấy. */}
         <div className="sticky bottom-0 z-10 -mx-5 -mb-5 flex justify-end gap-2 border-t border-brand-100 bg-white/95 px-5 py-3 backdrop-blur max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:static lg:col-span-2 lg:m-0 lg:border-0 lg:bg-transparent lg:p-0 lg:pt-1">
           {isClass && (
-            <p className="mr-auto min-w-0 self-center text-sm text-ink-2 max-lg:hidden" aria-live="polite">
+            <p className={`mr-auto min-w-0 flex-1 self-center rounded-2xl border-2 px-3 py-2 text-sm font-bold leading-snug max-lg:hidden ${task && draft.authorName.trim() && draft.unit.trim() ? 'border-emerald-500 bg-emerald-50 text-emerald-900' : 'border-rose-500 bg-rose-50 text-rose-700'}`} aria-live="polite">
               {task && draft.authorName.trim() && draft.unit.trim()
-                ? <>Em sắp nộp: <b className="text-ink">{task.label}</b> · <b className="text-ink">{draft.unit}</b> · <b className="text-ink">{draft.authorName.trim()}</b>. Em xem lại cho đúng rồi bấm Nộp bài.</>
-                : <span className="font-bold text-rose-700">Còn thiếu: {[!draft.unit.trim() && (isGrade ? 'lớp' : 'tổ'), !draft.authorName.trim() && 'họ tên', board.tasks.length > 0 && !task && 'chọn bài nộp'].filter(Boolean).join(', ')}.</span>}
+                ? <><CheckCircle2 className="mr-1 inline h-5 w-5 align-text-bottom text-emerald-600" aria-hidden />Em sắp nộp: <b className="text-base font-extrabold text-emerald-700">{task.label}</b> · <b className="text-base font-extrabold text-emerald-700">{draft.unit}</b> · <b className="text-base font-extrabold text-emerald-700">{draft.authorName.trim()}</b>. Em xem lại cho đúng rồi bấm Nộp bài.</>
+                : <span className="text-base font-extrabold">Còn thiếu: {[!draft.unit.trim() && (isGrade ? 'lớp' : 'tổ'), !draft.authorName.trim() && 'họ tên', board.tasks.length > 0 && !task && 'chọn bài nộp'].filter(Boolean).join(', ')}.</span>}
             </p>
           )}
-          <button type="button" onClick={onClose} className={isClass ? 'btn-ghost !min-h-[54px] !px-6 text-base' : 'btn-ghost'}>Hủy</button>
-          <button type="submit" disabled={busy} className={isClass ? 'btn-primary !min-h-[54px] !px-8 text-lg' : 'btn-primary'}><Send className="h-4 w-4" aria-hidden /> {busy ? (upload && upload.total > 0 && upload.done < upload.total ? `Đang tải tệp ${upload.done + 1}/${upload.total}…` : 'Đang gửi…') : 'Nộp bài'}</button>
+          <button type="button" onClick={onClose} className={isClass ? 'btn-ghost !min-h-[54px] shrink-0 whitespace-nowrap !px-6 text-base' : 'btn-ghost'}>Hủy</button>
+          <button type="submit" disabled={busy} className={isClass ? 'btn-primary !min-h-[54px] shrink-0 whitespace-nowrap !px-8 text-lg' : 'btn-primary'}><Send className="h-4 w-4" aria-hidden /> {busy ? (upload && upload.total > 0 && upload.done < upload.total ? `Đang tải tệp ${upload.done + 1}/${upload.total}…` : 'Đang gửi…') : 'Nộp bài'}</button>
           {busy && upload && upload.total > 1 && <progress className="h-2 w-full accent-brand-600" value={upload.done} max={upload.total} aria-label="Tiến độ tải tệp" />}
         </div>
       </form>
