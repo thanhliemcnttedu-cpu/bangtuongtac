@@ -5,6 +5,8 @@ import { buildPeriodReport, periodHtml, periodRows, periodText } from '../lib/pe
 import type { PeriodKind } from '../lib/periodReport';
 import { printHtml } from '../lib/taskReport';
 import { downloadCsv } from '../lib/csv';
+import { buildMatrix } from '../lib/periodMatrix';
+import { TeamMatrix } from './TeamMatrix';
 import { ModalShell } from './ModalShell';
 
 interface Props { board: BoardData; onClose: () => void }
@@ -14,13 +16,23 @@ export function PeriodReportModal({ board, onClose }: Props) {
   const [kind, setKind] = useState<PeriodKind>('week');
   const [offset, setOffset] = useState(0);
   const [copied, setCopied] = useState(false);
+  const team = board.settings.scope === 'team';
+  const [view, setView] = useState<'matrix' | 'summary'>(team ? 'matrix' : 'summary');
+  const matrix = useMemo(() => buildMatrix(board, kind, offset, Date.now()), [board, kind, offset]);
   const r = useMemo(() => buildPeriodReport(board, kind, offset, Date.now()), [board, kind, offset]);
   const copy = async (): Promise<void> => { try { await navigator.clipboard.writeText(periodText(board, r)); setCopied(true); window.setTimeout(() => setCopied(false), 1800); } catch { /* không chép được */ } };
   const stat = 'rounded-2xl border-[1.5px] border-brand-100 bg-white px-3 py-2 text-center';
 
   return (
-    <ModalShell title="Tổng hợp tuần / tháng" onClose={onClose} maxWidth="max-w-5xl">
+    <ModalShell title="Tổng hợp tuần / tháng" onClose={onClose} maxWidth={view === 'matrix' ? 'max-w-6xl' : 'max-w-5xl'}>
       <div className="space-y-3">
+        {team && (
+          <div className="flex gap-1 border-b border-brand-100" role="tablist" aria-label="Cách xem">
+            {([['matrix', 'Bảng người × việc'], ['summary', 'Tổng hợp']] as const).map(([id, label]) => (
+              <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setView(id)} className={`-mb-px min-h-[44px] border-b-[3px] px-3 text-sm font-extrabold ${view === id ? 'border-brand-600 text-brand-700' : 'border-transparent text-ink-2 hover:text-ink'}`}>{label}</button>
+            ))}
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex rounded-full border-[1.5px] border-brand-200 bg-white p-0.5" role="group" aria-label="Loại kỳ">
             {(['week', 'month'] as const).map((k) => <button key={k} type="button" aria-pressed={kind === k} onClick={() => { setKind(k); setOffset(0); }} className={`rounded-full px-3 py-1.5 text-sm font-bold ${kind === k ? 'bg-brand-600 text-white' : 'text-ink-2 hover:bg-brand-50'}`}>{k === 'week' ? 'Theo tuần' : 'Theo tháng'}</button>)}
@@ -29,13 +41,14 @@ export function PeriodReportModal({ board, onClose }: Props) {
           <b className="text-sm" aria-live="polite">{r.range.label}</b>
           <button type="button" onClick={() => setOffset(offset + 1)} className="btn-ghost btn-sm" aria-label="Kỳ sau"><ChevronRight className="h-4 w-4" aria-hidden /></button>
           {offset !== 0 && <button type="button" onClick={() => setOffset(0)} className="btn-ghost btn-sm">Kỳ hiện tại</button>}
-          <span className="ml-auto flex flex-wrap gap-2">
+          {view === 'summary' && <span className="ml-auto flex flex-wrap gap-2">
             <button type="button" onClick={() => void copy()} className="btn-ghost btn-sm">{copied ? <Check className="h-3.5 w-3.5" aria-hidden /> : <ClipboardCopy className="h-3.5 w-3.5" aria-hidden />} {copied ? 'Đã chép' : 'Chép tóm tắt'}</button>
             <button type="button" onClick={() => downloadCsv(`tong-hop-${kind === 'week' ? 'tuan' : 'thang'}.csv`, periodRows(board, r))} className="btn-ghost btn-sm"><FileSpreadsheet className="h-3.5 w-3.5" aria-hidden /> Tải CSV</button>
             <button type="button" onClick={() => printHtml(periodHtml(board, r))} className="btn-ghost btn-sm"><Printer className="h-3.5 w-3.5" aria-hidden /> In / lưu PDF</button>
-          </span>
+          </span>}
         </div>
 
+        {view === 'matrix' ? <TeamMatrix matrix={matrix} /> : <>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <p className={stat}><b className="block text-2xl">{r.tasks.length}</b><span className="text-xs text-ink-2">việc đến hạn</span></p>
           <p className={stat}><b className="block text-2xl">{r.done}/{r.slots}</b><span className="text-xs text-ink-2">lượt đã nộp</span></p>
@@ -74,6 +87,7 @@ export function PeriodReportModal({ board, onClose }: Props) {
             </section>
           </>
         )}
+        </>}
       </div>
     </ModalShell>
   );
