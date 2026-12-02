@@ -9,7 +9,7 @@ import { buildChecklist, splitChecklist } from '../lib/checklist';
 import type { CheckItem } from '../lib/checklist';
 import { taskToInput } from '../lib/recurrence';
 import { CATEGORIES } from '../lib/taskPlan';
-import { formatSize, nameClipboardFile } from '../lib/media';
+import { ACCEPT_ATTR, formatSize, nameClipboardFile } from '../lib/media';
 import { fromLocalInput, toLocalInput } from '../lib/lessons';
 import { ModalShell } from './ModalShell';
 import { RichEditor } from './RichEditor';
@@ -191,7 +191,7 @@ export function MyTaskForm({ store, editing, targetBoardId, onClose, onSaved }: 
             )}
             <div className="flex flex-wrap gap-2">
               <label className="btn-ghost btn-sm cursor-pointer max-lg:min-h-[44px]"><Paperclip className="h-3.5 w-3.5" aria-hidden /> Tải tệp (PDF, Word, Excel, ảnh…)
-                <input type="file" multiple className="sr-only" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,image/*" onChange={(e) => { addFiles(Array.from(e.target.files ?? [])); e.target.value = ''; }} />
+                <input type="file" multiple className="sr-only" accept={ACCEPT_ATTR} onChange={(e) => { addFiles(Array.from(e.target.files ?? [])); e.target.value = ''; }} />
               </label>
               <button type="button" onClick={() => void pasteButton()} className="btn-ghost btn-sm max-lg:min-h-[44px]"><ClipboardPaste className="h-3.5 w-3.5" aria-hidden /> Dán ảnh</button>
             </div>

@@ -56,7 +56,7 @@ export function usePostDraft(initial: PostDraft, limits?: { maxFile: number; max
     const files = [...cur.files];
     let total = files.reduce((n, f) => n + f.size, 0);
     incoming.map(uniqueName).forEach((f) => {
-      const problem = validateFile(f, false, limits?.maxFile);
+      const problem = validateFile(f, limits?.maxFile);
       if (problem) { problems.push(`${f.name}: ${problem}`); return; }
       if (files.some((x) => sameFile(x, f))) return;
       if (files.length + cur.links.length >= MAX_ATTACHMENTS) { problems.push(`Mỗi bài tối đa ${MAX_ATTACHMENTS} đính kèm.`); return; }

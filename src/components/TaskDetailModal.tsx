@@ -6,7 +6,7 @@ import type { BoardStore, ItemInput } from '../hooks/useBoardStore';
 import { fromLocalInput, toLocalInput } from '../lib/lessons';
 import { splitChecklist, toggleChecklistItem } from '../lib/checklist';
 import { taskToInput } from '../lib/recurrence';
-import { formatSize, nameClipboardFile } from '../lib/media';
+import { ACCEPT_ATTR, formatSize, nameClipboardFile } from '../lib/media';
 import {
   ACTION_LABEL, EVIDENCE_GROUPS, FIELD_LABEL, ITEM_STATUS, ITEM_STATUS_ORDER, PROGRESS_META, PROGRESS_ORDER, buildPlanReport, categoryOf, fmtDay, fmtTime, itemOverdue, itemStats,
 } from '../lib/taskPlan';
@@ -411,7 +411,7 @@ function ItemEditor({ initial, prev, onSave, onCancel }: { initial: ItemInput; p
             <select id="ie-group" className="input" value={f.group} onChange={(e) => set('group', e.target.value)}>{EVIDENCE_GROUPS.map((g) => <option key={g} value={g}>{g}</option>)}</select>
           </div>
           <label className="btn-ghost btn-sm cursor-pointer max-lg:min-h-[44px]"><FileText className="h-3.5 w-3.5" aria-hidden /> Tải tệp / chụp ảnh
-            <input type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,image/*" className="sr-only" onChange={(e) => { set('files', [...f.files, ...Array.from(e.target.files ?? [])]); e.target.value = ''; }} />
+            <input type="file" multiple accept={ACCEPT_ATTR} className="sr-only" onChange={(e) => { set('files', [...f.files, ...Array.from(e.target.files ?? [])]); e.target.value = ''; }} />
           </label>
           <p className="text-xs text-ink-2">Có thể nhấn Ctrl + V (hoặc Windows + V) để dán ảnh từ bộ nhớ tạm.</p>
           <div><label htmlFor="ie-links" className="field-label">Liên kết (Google Drive, website…) <span className="font-normal text-ink-2">mỗi dòng một link</span></label><textarea id="ie-links" className="input min-h-[48px] py-2" value={linkText} onChange={(e) => setLinkText(e.target.value)} placeholder="https://drive.google.com/…" /></div>

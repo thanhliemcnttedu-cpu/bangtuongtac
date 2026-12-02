@@ -4,7 +4,7 @@ import { FileText, Link2, Paperclip, Trash2, X } from 'lucide-react';
 import type { Attachment } from '../types/board';
 import type { TimetableEntry } from '../types/schedule';
 import type { BoardStore } from '../hooks/useBoardStore';
-import { formatSize, nameClipboardFile } from '../lib/media';
+import { ACCEPT_ATTR, formatSize, nameClipboardFile } from '../lib/media';
 import { WEEKDAYS, normalizeTime } from '../lib/timetable';
 import type { EntryData } from '../lib/scheduleApi';
 import { ModalShell } from './ModalShell';
@@ -108,7 +108,7 @@ export function EntryEditor({ store, boardId, entry, onSave, onDelete, onClose }
             </ul>
           )}
           <label className="btn-ghost btn-sm cursor-pointer max-lg:min-h-[44px]"><Paperclip className="h-3.5 w-3.5" aria-hidden /> Tải giáo án, bài trình chiếu, ảnh…
-            <input type="file" multiple className="sr-only" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,image/*" onChange={(e) => { setFiles([...files, ...Array.from(e.target.files ?? [])]); e.target.value = ''; }} />
+            <input type="file" multiple className="sr-only" accept={ACCEPT_ATTR} onChange={(e) => { setFiles([...files, ...Array.from(e.target.files ?? [])]); e.target.value = ''; }} />
           </label>
           <p className="text-xs text-ink-2">Có thể nhấn Ctrl + V (Windows + V) để dán ảnh.</p>
           <div><label htmlFor="ee-links" className="field-label flex items-center gap-1"><Link2 className="h-4 w-4 text-brand-700" aria-hidden /> Liên kết <span className="font-normal text-ink-2">(Google Drive, website… mỗi dòng một link)</span></label><textarea id="ee-links" className="input min-h-[56px] py-2" value={linkText} onChange={(e) => setLinkText(e.target.value)} placeholder="https://drive.google.com/…" /></div>

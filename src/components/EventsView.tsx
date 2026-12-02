@@ -7,7 +7,7 @@ import type { BoardStore } from '../hooks/useBoardStore';
 import type { EventData } from '../lib/scheduleApi';
 import { EVENT_KINDS, WEEKDAYS, dayKey, kindOf, weekdayOf } from '../lib/timetable';
 import { fromLocalInput, toLocalInput } from '../lib/lessons';
-import { formatSize, nameClipboardFile } from '../lib/media';
+import { ACCEPT_ATTR, formatSize, nameClipboardFile } from '../lib/media';
 import { ModalShell } from './ModalShell';
 import { TaskDocs } from './TaskDocs';
 
@@ -92,7 +92,7 @@ export function EventForm({ store, boardId, event, tasks, defaultDay, onSave, on
               </ul>
             )}
             <label className="btn-ghost btn-sm cursor-pointer max-lg:min-h-[44px]"><FileText className="h-3.5 w-3.5" aria-hidden /> Tải công văn, kế hoạch, ảnh…
-              <input type="file" multiple className="sr-only" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,image/*" onChange={(e) => { setFiles([...files, ...Array.from(e.target.files ?? [])]); e.target.value = ''; }} />
+              <input type="file" multiple className="sr-only" accept={ACCEPT_ATTR} onChange={(e) => { setFiles([...files, ...Array.from(e.target.files ?? [])]); e.target.value = ''; }} />
             </label>
             <p className="text-xs text-ink-2">Có thể nhấn Ctrl + V (Windows + V) để dán ảnh.</p>
             <div><label htmlFor="ev-links" className="field-label">Liên kết <span className="font-normal text-ink-2">(mỗi dòng một link)</span></label><textarea id="ev-links" className="input min-h-[52px] py-2" value={linkText} onChange={(e) => setLinkText(e.target.value)} /></div>

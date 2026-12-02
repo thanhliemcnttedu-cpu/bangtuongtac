@@ -3,7 +3,7 @@ import type { ClipboardEvent, FormEvent } from 'react';
 import { Download, FileText, FolderOpen, Link2, Loader2, Paperclip, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import type { Attachment } from '../types/board';
 import type { BoardStore } from '../hooks/useBoardStore';
-import { formatSize, nameClipboardFile } from '../lib/media';
+import { ACCEPT_ATTR, formatSize, nameClipboardFile } from '../lib/media';
 import * as api from '../lib/profileApi';
 import type { ProfileDoc, ProfileDocData } from '../lib/profileApi';
 import { ModalShell } from './ModalShell';
@@ -82,7 +82,7 @@ function DocForm({ store, boardId, doc, onSave, onDelete, onClose }: {
             </ul>
           )}
           <label className="btn-ghost btn-sm cursor-pointer max-lg:min-h-[44px]"><Paperclip className="h-3.5 w-3.5" aria-hidden /> Tải tệp lên
-            <input type="file" multiple className="sr-only" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,image/*" onChange={(e) => { setFiles([...files, ...Array.from(e.target.files ?? [])]); e.target.value = ''; }} />
+            <input type="file" multiple className="sr-only" accept={ACCEPT_ATTR} onChange={(e) => { setFiles([...files, ...Array.from(e.target.files ?? [])]); e.target.value = ''; }} />
           </label>
           <p className="text-xs text-ink-2">Có thể nhấn Ctrl + V (Windows + V) để dán ảnh. Tệp đi vào Drive của bạn nếu bảng việc riêng đã nối cổng Drive.</p>
           <div><label htmlFor="pf-links" className="field-label flex items-center gap-1"><Link2 className="h-4 w-4 text-brand-700" aria-hidden /> Liên kết <span className="font-normal text-ink-2">(mỗi dòng một link)</span></label><textarea id="pf-links" className="input min-h-[56px] py-2" value={links} onChange={(e) => setLinks(e.target.value)} placeholder="https://drive.google.com/…" /></div>

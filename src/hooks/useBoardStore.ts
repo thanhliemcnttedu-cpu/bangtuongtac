@@ -244,7 +244,7 @@ export interface BoardStore {
  * hoặc tạo liên kết tạm (bản mẫu). Một tệp lỗi thì cả bài dừng và báo rõ tệp nào; không gửi bài thiếu tệp.
  */
 async function prepareAttachments(
-  input: { boardId: string; files: File[]; links: string[] }, real: boolean, allowArchive = false,
+  input: { boardId: string; files: File[]; links: string[] }, real: boolean,
   /** Có cổng Drive thì mọi tệp (bài nộp, tài liệu, minh chứng, hồ sơ) đi thẳng vào Drive của giáo viên; lỗi cổng thì quay về kho Supabase để việc đang làm không bị chặn. */
   drive?: { cfg: GatewayConfig; folder: string[]; author: string },
 ): Promise<Attachment[]> {
@@ -254,7 +254,7 @@ async function prepareAttachments(
   if (input.files.length > 0) report();
   const one = async (raw: File): Promise<Attachment> => {
     const file = await compressImage(raw);
-    const problem = validateFile(file, allowArchive, drive ? DRIVE_MAX_BYTES : undefined);
+    const problem = validateFile(file, drive ? DRIVE_MAX_BYTES : undefined);
     if (problem) throw new Error(`${raw.name}: ${problem}`);
     const base = { type: attachmentTypeOf(file), name: file.name, mime: baseMime(file), size: file.size };
     if (drive) {
@@ -510,7 +510,7 @@ export function useBoardStore(userId: string | null, actor: string): BoardStore 
     }
     const gb = boards.find((b) => b.id === input.boardId);
     const cfg = gatewayOf(gb?.settings);
-    const attachments = await prepareAttachments(input, isReal, false, gb && cfg ? { cfg, folder: [ROOT_FOLDER, boardFolderName(gb), 'Bài nộp'], author: input.authorName } : undefined);
+    const attachments = await prepareAttachments(input, isReal, gb && cfg ? { cfg, folder: [ROOT_FOLDER, boardFolderName(gb), 'Bài nộp'], author: input.authorName } : undefined);
     // off: hiện ngay · manual: chờ giáo viên · auto: hệ thống đọc chữ, sạch thì duyệt luôn, nghi ngờ thì giữ lại.
     const status: CardStatus = asManager || moderation === 'off' ? 'approved'
       : moderation === 'manual' ? 'pending'
@@ -655,7 +655,7 @@ export function useBoardStore(userId: string | null, actor: string): BoardStore 
     const cfg = gatewayOf(b.settings);
     let attachments = input.keep;
     if (!del) {
-      const added = await prepareAttachments({ boardId, files: input.files, links: input.links }, isReal, false, cfg ? { cfg, folder: [ROOT_FOLDER, boardFolderName(b), 'Bài nộp'], author: input.authorName } : undefined);
+      const added = await prepareAttachments({ boardId, files: input.files, links: input.links }, isReal, cfg ? { cfg, folder: [ROOT_FOLDER, boardFolderName(b), 'Bài nộp'], author: input.authorName } : undefined);
       attachments = [...input.keep, ...added];
     }
     let status: CardStatus = old.status;
@@ -763,7 +763,7 @@ export function useBoardStore(userId: string | null, actor: string): BoardStore 
     // Tài liệu / liên kết của công việc: tệp mới được tải lên (Drive của giáo viên nếu có cổng, không thì kho hệ thống).
     const tcfg = gatewayOf(board.settings);
     const added = (input.files?.length ?? 0) + (input.links?.length ?? 0) > 0
-      ? await prepareAttachments({ boardId, files: input.files ?? [], links: input.links ?? [] }, isReal, true, tcfg ? { cfg: tcfg, folder: [ROOT_FOLDER, boardFolderName(board), 'Công việc'], author: 'Tài liệu' } : undefined)
+      ? await prepareAttachments({ boardId, files: input.files ?? [], links: input.links ?? [] }, isReal, tcfg ? { cfg: tcfg, folder: [ROOT_FOLDER, boardFolderName(board), 'Công việc'], author: 'Tài liệu' } : undefined)
       : [];
     const clean: TaskInput = { ...input, files: undefined, links: undefined, attachments: [...(input.attachments ?? []), ...added], label: input.label.trim(), instructions: input.instructions.trim(), targetUnits: [...new Set(input.targetUnits.map((u) => u.trim()).filter(Boolean))] };
     const view = (id: string): TaskItem => ({ id, label: clean.label, lessonId: clean.lessonId ?? undefined, kind: clean.kind, instructions: clean.instructions, assignedAt: clean.assignedAt, dueAt: clean.dueAt, allowLate: clean.allowLate, targetUnits: clean.targetUnits, attachments: clean.attachments, needsEvidence: !!clean.needsEvidence, ackOnly: !!clean.ackOnly, progress: clean.progress ?? 'todo', priority: clean.priority ?? 'normal', assigneeEmails: (clean.assigneeEmails ?? []).map((e) => e.trim().toLowerCase()).filter(Boolean), repeat: clean.repeat ?? 'none', seriesId: clean.seriesId, category: clean.category, startAt: clean.startAt ?? null, reportDueAt: clean.reportDueAt ?? null, completedAt: clean.completedAt ?? null, repeatUntil: clean.repeatUntil ?? null });
@@ -883,7 +883,7 @@ export function useBoardStore(userId: string | null, actor: string): BoardStore 
     if (!board) throw new Error('Không tìm thấy bảng.');
     const gw = gatewayOf(board.settings);
     const added = input.files.length + input.links.length > 0
-      ? (await prepareAttachments({ boardId, files: input.files, links: input.links }, isReal, true, gw ? { cfg: gw, folder: [ROOT_FOLDER, boardFolderName(board), 'Minh chứng'], author: 'Minh chứng' } : undefined))
+      ? (await prepareAttachments({ boardId, files: input.files, links: input.links }, isReal, gw ? { cfg: gw, folder: [ROOT_FOLDER, boardFolderName(board), 'Minh chứng'], author: 'Minh chứng' } : undefined))
         .map((a) => (input.group ? { ...a, group: input.group } : a))
       : [];
     const now = new Date().toISOString();
@@ -951,7 +951,7 @@ export function useBoardStore(userId: string | null, actor: string): BoardStore 
     if (files.length + links.length === 0) return [];
     const board = boardsRef.current.find((b) => b.id === boardId);
     const gw = board ? gatewayOf(board.settings) : null;
-    return prepareAttachments({ boardId, files, links }, isReal, true, gw && board ? { cfg: gw, folder: [ROOT_FOLDER, boardFolderName(board), folder], author: folder } : undefined);
+    return prepareAttachments({ boardId, files, links }, isReal, gw && board ? { cfg: gw, folder: [ROOT_FOLDER, boardFolderName(board), folder], author: folder } : undefined);
   }, [isReal]);
 
   const ensurePersonalBoard = useCallback(async (): Promise<BoardData> => {
@@ -978,7 +978,7 @@ export function useBoardStore(userId: string | null, actor: string): BoardStore 
     const rb = boards.find((b) => b.id === boardId);
     const rcfg = gatewayOf(rb?.settings);
     const drive = rb && rcfg ? { cfg: rcfg, folder: [ROOT_FOLDER, boardFolderName(rb), 'Tài liệu'], author: 'Giáo viên' } : undefined;
-    const prepared = await prepareAttachments({ boardId, files: input.files, links: input.links }, isReal, true, drive);
+    const prepared = await prepareAttachments({ boardId, files: input.files, links: input.links }, isReal, drive);
     const attachments = withLabels(prepared, input.fileLabels, input.linkLabels, input.files.length);
     const kind: ResourceKind = input.kind === 'auto' ? inferKind(attachments) : input.kind;
     const first = attachments.find((a) => a.type === 'link' || a.type === 'embed');
@@ -998,7 +998,7 @@ export function useBoardStore(userId: string | null, actor: string): BoardStore 
     const ub = boards.find((b) => b.id === boardId);
     const ucfg = gatewayOf(ub?.settings);
     const udrive = ub && ucfg ? { cfg: ucfg, folder: [ROOT_FOLDER, boardFolderName(ub), 'Tài liệu'], author: 'Giáo viên' } : undefined;
-    const added = withLabels(await prepareAttachments({ boardId, files: input.files, links: input.links }, isReal, true, udrive), input.fileLabels, input.linkLabels, input.files.length);
+    const added = withLabels(await prepareAttachments({ boardId, files: input.files, links: input.links }, isReal, udrive), input.fileLabels, input.linkLabels, input.files.length);
     const attachments = [...kept, ...added];
     const kind: ResourceKind = input.kind === 'auto' ? inferKind(attachments) : input.kind;
     const first = attachments.find((a) => a.type === 'link' || a.type === 'embed');

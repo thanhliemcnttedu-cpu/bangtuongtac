@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import { FileText, Link2, Paperclip, X } from 'lucide-react';
 import type { Attachment, BoardData, RepeatRule, TaskItem, TaskKind } from '../types/board';
 import { RepeatSelect } from './RepeatSelect';
-import { formatSize } from '../lib/media';
+import { ACCEPT_ATTR, formatSize } from '../lib/media';
 import type { TaskInput } from '../lib/boardApi';
 import { KIND_LABEL, fromLocalInput, toLocalInput, unitsOf, wordsFor } from '../lib/lessons';
 import { assigneeKey } from '../lib/teamRoster';
@@ -216,7 +216,7 @@ export function TaskModal({ board, task, defaultLessonId = null, otherBoards, on
               ))}
             </ul>
             <label className="btn-ghost btn-sm cursor-pointer"><Paperclip className="h-3.5 w-3.5" aria-hidden /> Tải tài liệu (PDF, Word…)
-              <input type="file" multiple className="sr-only" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,image/*" onChange={(e) => { setFiles([...files, ...Array.from(e.target.files ?? [])]); e.target.value = ''; }} />
+              <input type="file" multiple className="sr-only" accept={ACCEPT_ATTR} onChange={(e) => { setFiles([...files, ...Array.from(e.target.files ?? [])]); e.target.value = ''; }} />
             </label>
             <div>
               <label htmlFor="tk-links" className="field-label">Liên kết khảo sát (mỗi dòng một link)</label>

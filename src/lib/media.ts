@@ -8,7 +8,7 @@ export const MAX_TOTAL_BYTES = 200 * 1024 * 1024;
 
 /** Loại MIME kho tệp chấp nhận (khớp allowed_mime_types trong schema.sql). */
 export const ALLOWED_MIME = [
-  'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/bmp', 'image/avif',
+  'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/bmp', 'image/avif', 'image/x-icon',
   'video/webm', 'video/mp4', 'video/quicktime',
   'audio/webm', 'audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/ogg', 'audio/wav',
   'application/pdf',
@@ -16,9 +16,10 @@ export const ALLOWED_MIME = [
   'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   'text/plain', 'text/csv',
+  'application/zip', 'application/vnd.rar', 'application/x-7z-compressed',
 ];
 
-/** Tệp nén (zip, rar, 7z): chỉ giáo viên được đính kèm vào tài liệu; học sinh không nộp được để tránh tệp lạ. */
+/** Tệp nén (zip, rar, 7z): mọi người nộp bài đều đính kèm được (kho và chính sách: docs/cap-nhat-mo-rong-loai-tep.sql). */
 export const ARCHIVE_MIME = ['application/zip', 'application/vnd.rar', 'application/x-7z-compressed'];
 
 export function formatSize(bytes: number): string {
@@ -39,13 +40,13 @@ const EXT_MIME: Record<string, string> = {
   zip: 'application/zip', rar: 'application/vnd.rar', '7z': 'application/x-7z-compressed',
   mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', oga: 'audio/ogg',
   mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm',
-  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp', avif: 'image/avif',
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp', avif: 'image/avif', ico: 'image/x-icon',
 };
 
 /** Các trình duyệt/hệ điều hành đặt tên MIME khác nhau cho cùng một định dạng: đưa về một tên chuẩn. */
 const MIME_ALIAS: Record<string, string> = {
   'audio/x-m4a': 'audio/mp4', 'audio/m4a': 'audio/mp4', 'audio/mp3': 'audio/mpeg', 'audio/x-mpeg': 'audio/mpeg',
-  'audio/x-wav': 'audio/wav', 'audio/wave': 'audio/wav', 'video/x-m4v': 'video/mp4', 'image/jpg': 'image/jpeg', 'image/pjpeg': 'image/jpeg',
+  'audio/x-wav': 'audio/wav', 'audio/wave': 'audio/wav', 'video/x-m4v': 'video/mp4', 'image/jpg': 'image/jpeg', 'image/pjpeg': 'image/jpeg', 'image/vnd.microsoft.icon': 'image/x-icon', 'image/ico': 'image/x-icon',
   'application/x-zip-compressed': 'application/zip', 'application/x-rar-compressed': 'application/vnd.rar', 'application/x-rar': 'application/vnd.rar',
   'application/x-pdf': 'application/pdf', 'text/x-csv': 'text/csv', 'application/csv': 'text/csv',
 };
@@ -59,9 +60,9 @@ export function baseMime(file: File): string {
 }
 
 /** Phần mở rộng cho thuộc tính accept của ô chọn tệp (một số máy không gán MIME cho .docx, .m4a…). */
-export const ACCEPT_ATTR = [...ALLOWED_MIME, ...Object.keys(EXT_MIME).filter((e) => !['zip', 'rar', '7z'].includes(e)).map((e) => `.${e}`)].join(',');
-/** Danh sách cho giáo viên: thêm tệp nén. */
-export const ACCEPT_ATTR_TEACHER = [...ALLOWED_MIME, ...ARCHIVE_MIME, ...Object.keys(EXT_MIME).map((e) => `.${e}`)].join(',');
+export const ACCEPT_ATTR = [...ALLOWED_MIME, ...Object.keys(EXT_MIME).map((e) => `.${e}`)].join(',');
+/** Tên cũ, giữ để các biểu mẫu tài liệu không phải đổi: nay giống ACCEPT_ATTR. */
+export const ACCEPT_ATTR_TEACHER = ACCEPT_ATTR;
 
 export type DocKind = 'pdf' | 'word' | 'excel' | 'powerpoint' | 'text' | 'csv' | 'archive' | 'other';
 
@@ -86,11 +87,11 @@ export function docKindOf(a: { mime?: string; name: string }): DocKind {
 }
 
 /** Trả về thông báo lỗi tiếng Việt, hoặc null nếu tệp hợp lệ. */
-export function validateFile(file: File, allowArchive = false, maxBytes?: number): string | null {
+export function validateFile(file: File, maxBytes?: number): string | null {
   const mime = baseMime(file);
-  if (!ALLOWED_MIME.includes(mime) && !(allowArchive && ARCHIVE_MIME.includes(mime))) {
+  if (!ALLOWED_MIME.includes(mime)) {
     const ext = file.name.match(/\.([A-Za-z0-9]+)$/)?.[1]?.toLowerCase();
-    return `Chưa nhận được ${ext ? `tệp đuôi .${ext}` : 'tệp không có đuôi tên'}. Hãy dùng ảnh, video, âm thanh, PDF, Word, Excel, PowerPoint hoặc văn bản.`;
+    return `Chưa nhận được ${ext ? `tệp đuôi .${ext}` : 'tệp không có đuôi tên'}. Hãy dùng ảnh, video, âm thanh, PDF, Word, Excel, PowerPoint, văn bản hoặc tệp nén (.zip, .rar, .7z).`;
   }
   if (file.size === 0) return 'Tệp này trống (0 byte). Hãy mở kiểm tra rồi chọn lại tệp khác.';
   const limit = maxBytes ?? (mime.startsWith('image/') ? MAX_IMAGE_BYTES : MAX_FILE_BYTES);
@@ -109,7 +110,7 @@ export function attachmentTypeOf(file: File): Attachment['type'] {
 /** Thu nhỏ ảnh về tối đa 1600px, JPEG 82%: ảnh điện thoại 5–8 MB còn khoảng 300–500 KB, tiết kiệm dung lượng kho. */
 export async function compressImage(file: File, maxSide = 1600, quality = 0.82): Promise<File> {
   const mime = baseMime(file);
-  if (!mime.startsWith('image/') || mime === 'image/gif') return file;
+  if (!mime.startsWith('image/') || mime === 'image/gif' || mime === 'image/x-icon') return file; // .ico giữ nguyên, không đổi sang JPEG
   try {
     const bitmap = await createImageBitmap(file);
     const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));

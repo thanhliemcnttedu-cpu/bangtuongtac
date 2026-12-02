@@ -57,7 +57,7 @@ export function MaterialModal({ board, defaultLessonId, startMindMap = false, re
     const problems: string[] = [];
     const next = [...files];
     for (const f of list) {
-      const p = validateFile(f, true, gatewayOf(board.settings) ? DRIVE_MAX_BYTES : undefined);
+      const p = validateFile(f, gatewayOf(board.settings) ? DRIVE_MAX_BYTES : undefined);
       if (p) { problems.push(`${f.name}: ${p}`); continue; }
       if (next.some((x) => x.name === f.name && x.size === f.size)) continue;
       if (next.length + links.length + keep.length >= MAX_ITEMS) { problems.push(`Tối đa ${MAX_ITEMS} tệp / liên kết cho mỗi tài liệu.`); break; }
