@@ -21,21 +21,34 @@ interface Props {
 const GUIDE: { who: string; steps: string[] }[] = [
   { who: 'Giáo viên dạy lớp', steps: [
     'Bấm “Tạo bảng” → chọn Một lớp / Cả khối / Một bài học → đặt tên.',
-    'Bấm “Danh sách” để dán danh sách học sinh (mỗi dòng một em, có thể kèm tổ hoặc lớp).',
+    'Bấm “Thêm” → “Danh sách” để dán danh sách học sinh (mỗi dòng một em, có thể kèm tổ hoặc lớp).',
     'Bấm “Giao bài tập / yêu cầu”, đặt hạn nộp.',
-    'Bấm “Chia sẻ & QR”: chiếu mã QR hoặc gửi link vào nhóm lớp. Học sinh không cần tài khoản.',
-    'Xem tiến độ ở thẻ số liệu và trang “Báo cáo”; duyệt, chấm, nhận xét ngay trên bài.' ] },
+    'Bấm “Chia sẻ & QR”: chiếu mã QR, gửi link vào nhóm lớp hoặc đọc mã vào lớp 6 số. Học sinh không cần tài khoản.',
+    'Duyệt, chấm, nhận xét ngay trên bài. Chấm nhiều bài một lúc: dùng ô “Chọn nhanh theo lớp, tổ, phân loại” rồi bấm “Tặng sao, cho điểm, nhận xét”.',
+    'Xem tiến độ ở thẻ số liệu và trang “Báo cáo”.' ] },
   { who: 'Tổ trưởng / người giao việc', steps: [
     'Tạo bảng loại “Tổ / nhóm công tác”, dán danh sách: Họ tên, Vai trò, Gmail.',
     'Bấm “Giao việc”: chọn Cần minh chứng hoặc Chỉ đọc, đính kèm tài liệu / link khảo sát, đặt hạn, chọn lặp hằng tuần / tháng nếu cần.',
     'Mỗi việc có “Link & QR” riêng: chép tin nhắn mẫu gửi Zalo.',
     'Bấm “Báo cáo” của việc: xem ai đã nộp, ai chưa, bấm “Nhắc”, tải ZIP minh chứng, in PDF.',
-    'Cuối tuần / tháng: “Tổng hợp tuần / tháng”. Giao việc cho riêng một người: “Việc của tôi” → “Giao việc cho đồng nghiệp”.' ] },
+    'Cuối tuần / tháng: bấm “Tổng hợp tuần / tháng” để xem ai còn nợ việc và xuất Excel.' ] },
+  { who: 'Chia sẻ với đồng nghiệp', steps: [
+    'Cùng dùng một bảng: mở bảng → “Chia sẻ & QR” → thẻ “Giáo viên” (màu xanh lá) → gõ Gmail, chọn Đồng quản lý hoặc Chỉ xem → “Mời”.',
+    'Chia sẻ sổ việc: trang “Việc của tôi” → nút “Chia sẻ” → gõ Gmail, chọn Chỉ xem hoặc Được sửa → “Chia sẻ”.',
+    'Chia sẻ thời khóa biểu, lịch công tác: trang “Lịch” → nút “Chia sẻ”, làm tương tự.',
+    'Chia sẻ ở mục nào chỉ có hiệu lực ở mục đó. Gmail đã chia sẻ một lần sẽ hiện sẵn ở hàng “Đã từng chia sẻ”, bấm để chọn, không phải gõ lại.',
+    'Người được chia sẻ đăng nhập đúng Gmail đó, vào “Việc của tôi” hoặc “Lịch” rồi chọn “Của …” ở ô “Đang xem”.' ] },
+  { who: 'Báo cáo viên lớp tập huấn', steps: [
+    'Tạo bảng loại “Lớp tập huấn”, giao sản phẩm, gửi link hoặc mã QR cho học viên.',
+    'Bấm “Thêm” → “Danh sách” để nhập danh sách học viên.',
+    'Bấm “Thêm” → “Điểm danh từng buổi”: thêm buổi rồi tích người có mặt.',
+    'Cuối khóa: “Giấy chứng nhận hoàn thành”, “Triển lãm sản phẩm theo bình chọn”, “Tổng kết khóa tập huấn”.' ] },
   { who: 'Học sinh', steps: [
-    'Mở link hoặc quét mã QR cô gửi.',
+    'Mở link, quét mã QR cô gửi, hoặc ở trang chủ bấm “Học sinh vào lớp bằng mã” rồi nhập mã 6 số.',
     'Bấm nút “Nộp bài”, gõ tên và tổ, đính kèm ảnh hoặc bài làm rồi bấm Nộp.',
-    'Nhớ tên đã ghi: muốn sửa hoặc nộp lại thì bấm “Sửa bài đã nộp” rồi gõ đúng tên đó.',
-    'Xem khối “Bài của tôi” để biết bài đã tới bước nào.' ] },
+    'Nhớ tên đã ghi và mã sửa bài: muốn sửa hoặc nộp lại thì bấm “Sửa bài đã nộp”.',
+    'Xem khối “Bài của tôi” để biết bài đã tới bước nào.',
+    'Nhận xét bài của bạn (khi cô cho phép): mở bài, chọn tổ và tên của em, chấm sao, viết nhận xét.' ] },
   { who: 'Thành viên trong tổ', steps: [
     'Mở link tổ trưởng gửi (đã vào đúng việc), chọn tên của mình trong danh sách.',
     'Việc cần minh chứng: chụp hoặc chọn ảnh / tệp rồi bấm “Nộp minh chứng”. Việc chỉ đọc: bấm “Tôi đã đọc”.',
