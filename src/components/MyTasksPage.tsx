@@ -19,6 +19,8 @@ import { TaskDetailModal, itemInputOf } from './TaskDetailModal';
 import { TaskDocs } from './TaskDocs';
 import { TaskStats } from './TaskStats';
 import { ShareTasksModal } from './ShareTasksModal';
+import { usePersonalView } from '../hooks/usePersonalView';
+import { PersonalViewBanner, PersonalViewPicker } from './PersonalViewPicker';
 import { renderRich } from '../lib/richText';
 
 interface Props {
@@ -55,6 +57,10 @@ const closed = (s: MyStatus): boolean => s === 'done' || s === 'cancelled';
  * (công việc tổng → đầu việc con → ghi chú, tài liệu), Kanban và lịch tuần. Mọi chế độ dùng chung một nguồn dữ liệu.
  */
 export function MyTasksPage({ store, myEmail, onOpenBoard, focusTask }: Props) {
+  // Xem việc của tôi, hoặc việc riêng của thầy cô đã chia sẻ cho Gmail của tôi (chỉ xem / được sửa).
+  const pv = usePersonalView(store.boards);
+  const other = pv.other;
+  const canEdit = pv.canEdit;
   const [assigned, setAssigned] = useState<AssignedTask[]>([]);
   const [loadingAssigned, setLoadingAssigned] = useState(false);
   const [kind, setKind] = useState<MyKind | 'all'>('all');
@@ -95,9 +101,12 @@ export function MyTasksPage({ store, myEmail, onOpenBoard, focusTask }: Props) {
     for (const b of store.boards) if ((b.access ?? 'owner') === 'owner' && (b.settings.scope === 'team' || b.settings.personal) && !b.archivedAt && !b.deletedAt) void store.rollRecurring(b.id).catch(() => undefined);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Đổi người đang xem: bỏ các bộ lọc cũ để không ra danh sách trống khó hiểu.
+  useEffect(() => { setKind('all'); setFocus('all'); setCategory('all'); setOpenKey(null); }, [other?.id]);
   useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 60_000); return () => window.clearInterval(t); }, []);
 
-  const all = useMemo(() => sortMyTasks(buildMyTasks(store.boards, myEmail, assigned, now)), [store.boards, myEmail, assigned, now]);
+  // Đang xem của thầy cô khác: chỉ gồm việc riêng trong bảng họ chia sẻ (dựng danh sách như của chủ bảng).
+  const all = useMemo(() => sortMyTasks(other ? buildMyTasks([{ ...other, access: 'owner' }], '', [], now) : buildMyTasks(store.boards, myEmail, assigned, now)), [store.boards, other, myEmail, assigned, now]);
   const canItems = (t: MyTask): boolean => t.kind === 'personal' || t.kind === 'created';
   const itemTaskIds = useMemo(() => all.filter(canItems).map((t) => t.taskId), [all]);
   const idsKey = itemTaskIds.join(',');
@@ -160,10 +169,10 @@ export function MyTasksPage({ store, myEmail, onOpenBoard, focusTask }: Props) {
   const saved = (msg: string): void => { setNow(Date.now()); setNotice(msg); void refreshItems(); window.setTimeout(() => setNotice(''), 4000); };
 
   const addPersonal = async (title: string): Promise<void> => {
-    const b = await store.ensurePersonalBoard();
+    const b = other ?? await store.ensurePersonalBoard();
     await store.saveTask(b.id, null, { label: title, lessonId: null, kind: 'requirement', instructions: '', assignedAt: null, dueAt: null, allowLate: true, targetUnits: [], progress: 'todo', priority: 'normal' });
   };
-  const move = (t: MyTask, progress: TaskProgress): void => { void run(() => store.setTaskProgress(t.boardId, t.taskId, progress)); };
+  const move = (t: MyTask, progress: TaskProgress): void => { if (!canEdit) return; void run(() => store.setTaskProgress(t.boardId, t.taskId, progress)); };
   const remove = (t: MyTask): void => {
     if (!window.confirm(`Xóa công việc “${t.label}”? Các đầu việc và nhật ký đi kèm cũng bị xóa. Không thể hoàn tác.`)) return;
     void run(() => store.removeTask(t.boardId, t.taskId));
@@ -190,8 +199,8 @@ export function MyTasksPage({ store, myEmail, onOpenBoard, focusTask }: Props) {
     const { note, items: checks } = splitChecklist(t.instructions);
     const doneN = checks.filter((i) => i.done).length;
     const opened = openKey === t.key;
-    const mine = t.kind === 'personal';
-    const manage = canItems(t);
+    const mine = t.kind === 'personal' && canEdit;
+    const manage = canItems(t) && canEdit;
     const docs = t.attachments ?? [];
     const rep = repeatLabel(t.repeat);
     const sub = (itemsOf.get(t.taskId) ?? []).filter((i) => !i.deletedAt);
@@ -206,7 +215,7 @@ export function MyTasksPage({ store, myEmail, onOpenBoard, focusTask }: Props) {
               <span className={`block text-sm font-extrabold ${closed(t.status) ? 'text-ink-3' : ''} ${t.status === 'done' ? 'line-through' : ''}`}>{t.label}</span>
               <ChevronDown className={`mt-0.5 h-4 w-4 shrink-0 text-ink-3 transition ${opened ? 'rotate-180' : ''}`} aria-hidden />
             </span>
-            <span className="block truncate text-xs text-ink-2">{mine ? 'Việc riêng' : t.boardTitle}{t.count ? ` · đã nộp ${t.count.done}/${t.count.total}` : ''}</span>
+            <span className="block truncate text-xs text-ink-2">{t.kind === 'personal' ? 'Việc riêng' : t.boardTitle}{t.count ? ` · đã nộp ${t.count.done}/${t.count.total}` : ''}</span>
             <span className="mt-1 flex flex-wrap gap-1">
               {catChip(t)}
               {st.all > 0 && <span className="chip bg-brand-50 text-brand-800 ring-brand-200"><ListChecks className="h-3 w-3" aria-hidden /> {st.done}/{st.valid} đầu việc · {st.pct}%</span>}
@@ -225,12 +234,12 @@ export function MyTasksPage({ store, myEmail, onOpenBoard, focusTask }: Props) {
                 {(t.progress === 'todo' || t.progress === 'waiting' || t.progress === 'postponed') && <button type="button" onClick={() => move(t, 'doing')} className="btn-ghost btn-sm">Bắt đầu</button>}
                 {t.progress !== 'done' && t.progress !== 'cancelled' ? <button type="button" onClick={() => move(t, 'done')} className="btn-primary btn-sm"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden /> Xong</button> : <button type="button" onClick={() => move(t, 'todo')} className="btn-ghost btn-sm">Mở lại</button>}
               </>
-            ) : t.kind === 'assigned' ? (
+            ) : t.kind === 'personal' ? null : t.kind === 'assigned' ? (
               t.status !== 'done' && <button type="button" onClick={() => openTask(t)} className="btn-primary btn-sm"><Send className="h-3.5 w-3.5" aria-hidden /> {t.ackOnly ? 'Tôi đã đọc' : 'Nộp minh chứng'}</button>
             ) : (
               <button type="button" onClick={() => openTask(t)} className="btn-ghost btn-sm"><ExternalLink className="h-3.5 w-3.5" aria-hidden /> Mở bảng</button>
             )}
-            {manage && <button type="button" onClick={() => setDetail({ boardId: t.boardId, taskId: t.taskId, canEdit: true })} className="btn-ghost btn-sm">Chi tiết</button>}
+            {canItems(t) && <button type="button" onClick={() => setDetail({ boardId: t.boardId, taskId: t.taskId, canEdit })} className="btn-ghost btn-sm">Chi tiết</button>}
           </span>
         </div>
         {opened && (
@@ -261,7 +270,7 @@ export function MyTasksPage({ store, myEmail, onOpenBoard, focusTask }: Props) {
                     </li>
                   ))}
                 </ul>
-                {sub.length > 8 && <button type="button" onClick={() => setDetail({ boardId: t.boardId, taskId: t.taskId, canEdit: true })} className="mt-1 text-xs font-bold text-brand-700 hover:underline">Xem tất cả {sub.length} đầu việc</button>}
+                {sub.length > 8 && <button type="button" onClick={() => setDetail({ boardId: t.boardId, taskId: t.taskId, canEdit })} className="mt-1 text-xs font-bold text-brand-700 hover:underline">Xem tất cả {sub.length} đầu việc</button>}
               </div>
             )}
             {docs.length > 0 && <TaskDocs task={{ id: t.taskId, label: t.label, attachments: docs }} className="" />}
@@ -299,12 +308,13 @@ export function MyTasksPage({ store, myEmail, onOpenBoard, focusTask }: Props) {
     <main className="mx-auto w-full max-w-[min(100%,1500px)] space-y-4 px-4 py-5 pb-28 sm:px-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold">Công việc của tôi</h1>
-          <p className="text-sm text-ink-2">{open} việc chưa xong{overdueAll > 0 ? <> · <b className="text-rose-700">{overdueAll} quá hạn</b></> : null}{myEmail ? ` · ${myEmail}` : ''}</p>
+          <h1 className="text-2xl font-extrabold">{other ? 'Công việc được chia sẻ' : 'Công việc của tôi'}</h1>
+          <p className="text-sm text-ink-2">{open} việc chưa xong{overdueAll > 0 ? <> · <b className="text-rose-700">{overdueAll} quá hạn</b></> : null}{other ? ` · của ${other.ownerEmail ?? 'thầy cô khác'}` : myEmail ? ` · ${myEmail}` : ''}</p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setFormOpen(true)} className="btn-primary max-lg:min-h-[44px]"><SquarePlus className="h-4 w-4" aria-hidden /> Thêm việc</button>
-          <button type="button" onClick={() => setShareOpen(true)} className="btn-ghost max-lg:min-h-[44px]" aria-label="Chia sẻ Công việc của tôi"><Share2 className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">Chia sẻ</span>{personalShare && <span className="ml-1 h-2 w-2 rounded-full bg-emerald-500" title="Đang chia sẻ" aria-hidden />}</button>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <PersonalViewPicker view={pv} id="mt-view" />
+          {canEdit && <button type="button" onClick={() => setFormOpen(true)} className="btn-primary max-lg:min-h-[44px]"><SquarePlus className="h-4 w-4" aria-hidden /> Thêm việc</button>}
+          {!other && <button type="button" onClick={() => setShareOpen(true)} className="btn-ghost max-lg:min-h-[44px]" aria-label="Chia sẻ Công việc của tôi"><Share2 className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">Chia sẻ</span>{(personalShare || (pv.mine?.collaborators ?? []).length > 0) && <span className="ml-1 h-2 w-2 rounded-full bg-emerald-500" title="Đang chia sẻ" aria-hidden />}</button>}
           <div className="flex rounded-full border-[1.5px] border-brand-200 bg-white p-0.5" role="group" aria-label="Cách xem">
             {([['list', 'Danh sách', ListChecks], ['kanban', 'Kanban', Columns3], ['week', 'Lịch tuần', CalendarDays], ['stats', 'Thống kê', BarChart3]] as const).map(([id, label, Icon]) => (
               <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)} className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold max-lg:min-h-[44px] max-lg:min-w-[44px] max-lg:justify-center ${view === id ? 'bg-brand-600 text-white' : 'text-ink-2 hover:bg-brand-50'}`}><Icon className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">{label}</span></button>
@@ -313,6 +323,7 @@ export function MyTasksPage({ store, myEmail, onOpenBoard, focusTask }: Props) {
         </div>
       </header>
 
+      <PersonalViewBanner view={pv} what="công việc" />
       {error && <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm font-bold text-rose-700">{error}</p>}
       {notice && <p role="status" className="rounded-xl bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-800">{notice}</p>}
       {itemsMissing && <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900">Máy chủ chưa có bảng đầu việc nên chưa hiện tiến độ đầu việc. Hãy chạy tệp docs/cap-nhat-cong-viec-nang-cao.sql trong Supabase.</p>}
@@ -355,7 +366,7 @@ export function MyTasksPage({ store, myEmail, onOpenBoard, focusTask }: Props) {
         </div>
       </section>
 
-      <QuickAdd onAdd={(t) => run(() => addPersonal(t))} onFull={() => setFormOpen(true)} />
+      {canEdit && <QuickAdd onAdd={(t) => run(() => addPersonal(t))} onFull={() => setFormOpen(true)} />}
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-[200px] flex-1 basis-64">
@@ -377,12 +388,12 @@ export function MyTasksPage({ store, myEmail, onOpenBoard, focusTask }: Props) {
       {loadingAssigned && <p className="flex items-center gap-2 text-sm text-ink-2" role="status"><Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Đang lấy việc người khác giao…</p>}
 
       {view === 'list' && (shown.length === 0
-        ? <p className="rounded-2xl border border-dashed border-brand-200 bg-white/70 p-8 text-center text-ink-2">{all.length === 0 ? 'Chưa có việc nào. Bấm “Thêm việc” để ghi lại công việc của bạn.' : 'Không có việc nào phù hợp bộ lọc.'}</p>
+        ? <p className="rounded-2xl border border-dashed border-brand-200 bg-white/70 p-8 text-center text-ink-2">{all.length === 0 ? (other ? 'Chưa có việc riêng nào được chia sẻ.' : 'Chưa có việc nào. Bấm “Thêm việc” để ghi lại công việc của bạn.') : 'Không có việc nào phù hợp bộ lọc.'}</p>
         : <ul className="space-y-2">{shown.map((t) => <div key={t.key} id={`task-${t.key}`} className="contents">{row(t)}</div>)}</ul>)}
 
       {view === 'kanban' && (
         <section aria-label="Kanban việc riêng" className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
-          {COLS.map((c) => <KanbanCol key={c.id} col={c} tasks={personal.filter((t) => (t.progress ?? 'todo') === c.id)} lookup={personal} now={now} statsOf={statsOf} onMove={move} onOpen={(t) => setDetail({ boardId: t.boardId, taskId: t.taskId, canEdit: true })} />)}
+          {COLS.map((c) => <KanbanCol key={c.id} col={c} tasks={personal.filter((t) => (t.progress ?? 'todo') === c.id)} lookup={personal} now={now} statsOf={statsOf} onMove={move} onOpen={(t) => setDetail({ boardId: t.boardId, taskId: t.taskId, canEdit })} readOnly={!canEdit} />)}
           {personal.length === 0 && <p className="text-sm text-ink-2 md:col-span-2 xl:col-span-5">Kanban chỉ gồm việc riêng. Bấm “Thêm việc” để tạo.</p>}
         </section>
       )}
@@ -422,11 +433,11 @@ export function MyTasksPage({ store, myEmail, onOpenBoard, focusTask }: Props) {
         </section>
       )}
 
-      <button type="button" onClick={() => setFormOpen(true)} className={`btn-primary fixed bottom-[92px] right-4 z-30 h-14 w-14 items-center justify-center !rounded-full !p-0 shadow-lift lg:hidden ${quickSeen ? 'hidden' : 'flex'}`} aria-label="Thêm công việc" title="Thêm công việc"><SquarePlus className="h-6 w-6" aria-hidden /></button>
+      {canEdit && <button type="button" onClick={() => setFormOpen(true)} className={`btn-primary fixed bottom-[92px] right-4 z-30 h-14 w-14 items-center justify-center !rounded-full !p-0 shadow-lift lg:hidden ${quickSeen ? 'hidden' : 'flex'}`} aria-label="Thêm công việc" title="Thêm công việc"><SquarePlus className="h-6 w-6" aria-hidden /></button>}
       {detail && <TaskDetailModal store={store} boardId={detail.boardId} taskId={detail.taskId} canEdit={detail.canEdit} onClose={() => { setDetail(null); void refreshItems(); }} onChanged={() => { setNow(Date.now()); void refreshItems(); }}
         onEdit={() => { setEditRef({ boardId: detail.boardId, taskId: detail.taskId }); }} />}
       {shareOpen && <ShareTasksModal store={store} onClose={() => setShareOpen(false)} onChanged={saved} />}
-      {formOpen && <MyTaskForm store={store} onClose={() => setFormOpen(false)} onSaved={saved} />}
+      {formOpen && <MyTaskForm store={store} targetBoardId={other?.id} onClose={() => setFormOpen(false)} onSaved={saved} />}
       {editRef && editing && <MyTaskForm store={store} editing={{ boardId: editRef.boardId, task: editing }} onClose={() => setEditRef(null)} onSaved={saved} />}
     </main>
   );
@@ -453,9 +464,9 @@ function QuickAdd({ onAdd, onFull }: { onAdd: (title: string) => Promise<void>; 
   );
 }
 
-function KanbanCol({ col, tasks, lookup, now, statsOf, onMove, onOpen }: {
+function KanbanCol({ col, tasks, lookup, now, statsOf, onMove, onOpen, readOnly }: {
   col: { id: TaskProgress; label: string }; tasks: MyTask[]; lookup: MyTask[]; now: number; statsOf: (t: MyTask) => ReturnType<typeof itemStats>;
-  onMove: (t: MyTask, p: TaskProgress) => void; onOpen: (t: MyTask) => void;
+  onMove: (t: MyTask, p: TaskProgress) => void; onOpen: (t: MyTask) => void; readOnly?: boolean;
 }) {
   const [over, setOver] = useState(false);
   const drop = (e: DragEvent): void => {
@@ -473,12 +484,12 @@ function KanbanCol({ col, tasks, lookup, now, statsOf, onMove, onOpen }: {
           const c = categoryOf(t.category);
           const st = statsOf(t);
           return (
-            <li key={t.key} draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', t.key)} className={`cursor-grab rounded-xl border-[1.5px] bg-white p-2.5 ${t.status === 'overdue' ? 'border-rose-300' : 'border-brand-100'}`} style={c ? { borderLeft: `4px solid ${c.bar}` } : undefined}>
+            <li key={t.key} draggable={!readOnly} onDragStart={(e) => e.dataTransfer.setData('text/plain', t.key)} className={`cursor-grab rounded-xl border-[1.5px] bg-white p-2.5 ${t.status === 'overdue' ? 'border-rose-300' : 'border-brand-100'}`} style={c ? { borderLeft: `4px solid ${c.bar}` } : undefined}>
               <p className="flex items-start gap-2 text-sm font-bold"><span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${PRIORITY_DOT[t.priority]}`} aria-label={`Ưu tiên ${PRIORITY_TEXT[t.priority]}`} />{t.label}</p>
               {st.all > 0 && <p className="mt-1 text-xs text-ink-2">{st.done}/{st.valid} đầu việc · {st.pct}%</p>}
               {t.dueAt && <p className={`mt-1 flex items-center gap-1 text-xs ${t.status === 'overdue' ? 'font-bold text-rose-700' : 'text-ink-2'}`}>{t.status === 'overdue' ? <AlertTriangle className="h-3.5 w-3.5" aria-hidden /> : <Circle className="h-3 w-3" aria-hidden />} {formatDateTime(t.dueAt)} · {countdown(t.dueAt, now)}</p>}
               <div className="mt-2 flex flex-wrap items-center gap-1">
-                <select aria-label={`Chuyển ${t.label} sang`} className="input !min-h-[36px] max-w-[10rem] !py-0 text-xs max-lg:!min-h-[44px]" value={t.progress ?? 'todo'} onChange={(e) => onMove(t, e.target.value as TaskProgress)}>
+                <select aria-label={`Chuyển ${t.label} sang`} disabled={readOnly} className="input !min-h-[36px] max-w-[10rem] !py-0 text-xs max-lg:!min-h-[44px]" value={t.progress ?? 'todo'} onChange={(e) => onMove(t, e.target.value as TaskProgress)}>
                   {PROGRESS_ORDER.map((p) => <option key={p} value={p}>{PROGRESS_META[p].label}</option>)}
                 </select>
                 <button type="button" onClick={() => onOpen(t)} className="btn-ghost btn-sm !min-h-[36px] max-lg:!min-h-[44px]">Chi tiết</button>

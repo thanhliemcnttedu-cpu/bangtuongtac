@@ -116,8 +116,10 @@ export function EventForm({ store, boardId, event, tasks, defaultDay, onSave, on
 }
 
 /** Danh sách lịch công tác theo tháng, nhóm theo ngày, mỗi loại một màu. */
-export function EventsView({ events, tasks, anchor, setAnchor, onAdd, onEdit, onOpenTask, onMakeTask }: {
+export function EventsView({ events, tasks, anchor, setAnchor, canEdit = true, onAdd, onEdit, onOpenTask, onMakeTask }: {
   events: CalEvent[]; tasks: TaskItem[]; anchor: Date; setAnchor: (d: Date) => void;
+  /** Sai = lịch được chia sẻ ở chế độ chỉ xem: ẩn nút thêm, sửa, tạo việc. */
+  canEdit?: boolean;
   onAdd: () => void; onEdit: (e: CalEvent) => void; onOpenTask: (taskId: string) => void; onMakeTask: (e: CalEvent) => void;
 }) {
   const first = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
@@ -137,10 +139,10 @@ export function EventsView({ events, tasks, anchor, setAnchor, onAdd, onEdit, on
         <b className="min-w-[8rem] text-center text-sm">Tháng {first.getMonth() + 1}/{first.getFullYear()}</b>
         <button type="button" onClick={() => setAnchor(new Date(first.getFullYear(), first.getMonth() + 1, 1))} className="btn-ghost btn-sm max-lg:!min-h-[44px]" aria-label="Tháng sau"><ChevronRight className="h-4 w-4" aria-hidden /></button>
         <button type="button" onClick={() => setAnchor(new Date())} className="btn-ghost btn-sm max-lg:!min-h-[44px]">Tháng này</button>
-        <button type="button" onClick={onAdd} className="btn-primary ml-auto max-lg:min-h-[44px]"><CalendarPlus className="h-4 w-4" aria-hidden /> Thêm sự kiện</button>
+        {canEdit && <button type="button" onClick={onAdd} className="btn-primary ml-auto max-lg:min-h-[44px]"><CalendarPlus className="h-4 w-4" aria-hidden /> Thêm sự kiện</button>}
       </div>
       <div className="flex flex-wrap gap-1.5" aria-label="Chú thích các loại">{EVENT_KINDS.map((k) => <span key={k.id} className="chip" style={{ background: k.soft, color: k.text, boxShadow: 'none' }}>{k.label}</span>)}</div>
-      {groups.length === 0 && <p className="rounded-2xl border border-dashed border-brand-200 bg-white/70 p-8 text-center text-ink-2">Tháng này chưa có sự kiện nào. Bấm “Thêm sự kiện” để ghi lịch họp, dự giờ, tập huấn, hạn nộp báo cáo…</p>}
+      {groups.length === 0 && <p className="rounded-2xl border border-dashed border-brand-200 bg-white/70 p-8 text-center text-ink-2">{canEdit ? 'Tháng này chưa có sự kiện nào. Bấm “Thêm sự kiện” để ghi lịch họp, dự giờ, tập huấn, hạn nộp báo cáo…' : 'Tháng này chưa có sự kiện nào.'}</p>}
       {groups.map(([day, list]) => {
         const d = new Date(`${day}T00:00:00`);
         return (
@@ -159,8 +161,8 @@ export function EventsView({ events, tasks, anchor, setAnchor, onAdd, onEdit, on
                         {e.description && <p className="mt-1 whitespace-pre-line text-sm text-ink-2">{e.description}</p>}
                       </div>
                       <div className="flex flex-wrap gap-1.5 max-lg:[&>*]:!min-h-[44px]">
-                        {e.taskId && tl ? <button type="button" onClick={() => onOpenTask(e.taskId as string)} className="btn-ghost btn-sm"><ListChecks className="h-3.5 w-3.5" aria-hidden /> Mở việc</button> : <button type="button" onClick={() => onMakeTask(e)} className="btn-ghost btn-sm"><Plus className="h-3.5 w-3.5" aria-hidden /> Tạo việc nhắc</button>}
-                        <button type="button" onClick={() => onEdit(e)} className="btn-ghost btn-sm"><Pencil className="h-3.5 w-3.5" aria-hidden /> Sửa</button>
+                        {e.taskId && tl ? <button type="button" onClick={() => onOpenTask(e.taskId as string)} className="btn-ghost btn-sm"><ListChecks className="h-3.5 w-3.5" aria-hidden /> Mở việc</button> : canEdit ? <button type="button" onClick={() => onMakeTask(e)} className="btn-ghost btn-sm"><Plus className="h-3.5 w-3.5" aria-hidden /> Tạo việc nhắc</button> : null}
+                        {canEdit && <button type="button" onClick={() => onEdit(e)} className="btn-ghost btn-sm"><Pencil className="h-3.5 w-3.5" aria-hidden /> Sửa</button>}
                       </div>
                     </div>
                     {e.attachments.length > 0 && <TaskDocs task={{ id: e.id, label: e.title, attachments: e.attachments }} className="mt-2" />}

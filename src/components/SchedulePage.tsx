@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarClock, CalendarDays, Download, FileSpreadsheet, Loader2, Plus, Trash2 } from 'lucide-react';
+import { CalendarClock, CalendarDays, Download, FileSpreadsheet, Loader2, Plus, Share2, Trash2 } from 'lucide-react';
 import type { BoardStore } from '../hooks/useBoardStore';
 import type { CalEvent, Timetable, TimetableEntry, TimetableNote } from '../types/schedule';
 import * as api from '../lib/scheduleApi';
@@ -10,6 +10,9 @@ import type { ViewMode } from './TimetableViews';
 import { TimetableImport } from './TimetableImport';
 import { EntryEditor } from './EntryEditor';
 import { EventForm, EventsView } from './EventsView';
+import { usePersonalView } from '../hooks/usePersonalView';
+import { PersonalViewBanner, PersonalViewPicker } from './PersonalViewPicker';
+import { ShareTasksModal } from './ShareTasksModal';
 
 const MODES: [ViewMode, string][] = [['day', 'Ngày'], ['week', 'Tuần'], ['month', 'Tháng'], ['class', 'Theo lớp'], ['subject', 'Theo môn']];
 
@@ -18,7 +21,11 @@ const MODES: [ViewMode, string][] = [['day', 'Ngày'], ['week', 'Tuần'], ['mon
  * và Lịch công tác (họp, sinh hoạt tổ, dự giờ, tập huấn, nộp báo cáo… có thể tạo công việc nhắc từ sự kiện).
  */
 export function SchedulePage({ store, onOpenTask }: { store: BoardStore; onOpenTask: (taskKey: string) => void }) {
-  const personal = store.boards.find((b) => b.settings.personal && !b.deletedAt && (b.access ?? 'owner') === 'owner');
+  // Xem lịch của tôi, hoặc của thầy cô đã chia sẻ cho Gmail của tôi (chỉ xem / được sửa).
+  const pv = usePersonalView(store.boards);
+  const personal = pv.board;
+  const canEdit = pv.canEdit;
+  const [shareOpen, setShareOpen] = useState(false);
   const boardId = personal?.id ?? null;
   const [tab, setTab] = useState<'tkb' | 'events'>('tkb');
   const [mode, setMode] = useState<ViewMode>('day');
@@ -128,14 +135,19 @@ export function SchedulePage({ store, onOpenTask }: { store: BoardStore; onOpenT
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-extrabold">Lịch</h1>
-          <p className="text-sm text-ink-2">Thời khóa biểu và lịch công tác của riêng bạn.</p>
+          <p className="text-sm text-ink-2">{pv.other ? `Thời khóa biểu và lịch công tác của ${pv.other.ownerEmail ?? 'thầy cô khác'}.` : 'Thời khóa biểu và lịch công tác của riêng bạn.'}</p>
         </div>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <PersonalViewPicker view={pv} id="sc-view" />
+          {!pv.other && <button type="button" onClick={() => setShareOpen(true)} className="btn-ghost max-lg:min-h-[44px]" aria-label="Chia sẻ Lịch với Gmail khác"><Share2 className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">Chia sẻ</span>{(pv.mine?.collaborators ?? []).length > 0 && <span className="ml-1 h-2 w-2 rounded-full bg-emerald-500" title="Đang chia sẻ" aria-hidden />}</button>}
         <div className="flex rounded-full border-[1.5px] border-brand-200 bg-white p-0.5" role="tablist" aria-label="Chọn loại lịch">
           {([['tkb', 'Thời khóa biểu', CalendarDays], ['events', 'Lịch công tác', CalendarClock]] as const).map(([id, label, Icon]) => (
             <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold max-lg:min-h-[44px] ${tab === id ? 'bg-brand-600 text-white' : 'text-ink-2 hover:bg-brand-50'}`}><Icon className="h-4 w-4" aria-hidden /> {label}</button>
           ))}
         </div>
+        </div>
       </header>
+      <PersonalViewBanner view={pv} what="lịch" />
 
       {error && <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm font-bold text-rose-700">{error}</p>}
       {notice && <p role="status" className="rounded-xl bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-800">{notice}</p>}
@@ -144,8 +156,8 @@ export function SchedulePage({ store, onOpenTask }: { store: BoardStore; onOpenT
       {tab === 'tkb' && (
         <>
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => setImporting(true)} className="btn-primary max-lg:min-h-[44px]"><FileSpreadsheet className="h-4 w-4" aria-hidden /> Nhập từ Excel</button>
-            <button type="button" onClick={() => void openNew(() => setEditEntry('new'))} className="btn-ghost max-lg:min-h-[44px]"><Plus className="h-4 w-4" aria-hidden /> Thêm tiết</button>
+            {canEdit && <button type="button" onClick={() => setImporting(true)} className="btn-primary max-lg:min-h-[44px]"><FileSpreadsheet className="h-4 w-4" aria-hidden /> Nhập từ Excel</button>}
+            {canEdit && <button type="button" onClick={() => void openNew(() => setEditEntry('new'))} className="btn-ghost max-lg:min-h-[44px]"><Plus className="h-4 w-4" aria-hidden /> Thêm tiết</button>}
             {entries.length > 0 && <button type="button" onClick={() => download(buildExport(entries), `thoi-khoa-bieu-${(active?.schoolYear || 'hien-tai').replace(/\W+/g, '-')}.xlsx`)} className="btn-ghost max-lg:min-h-[44px]"><Download className="h-4 w-4" aria-hidden /> Xuất Excel</button>}
             {tts.length > 0 && (
               <span className="ml-auto flex flex-wrap items-center gap-2">
@@ -153,8 +165,8 @@ export function SchedulePage({ store, onOpenTask }: { store: BoardStore; onOpenT
                 <select id="sc-tt" className="input !min-h-[40px] max-w-[18rem]" value={ttId ?? ''} onChange={(e) => void loadAll({ tt: e.target.value })}>
                   {tts.map((t) => <option key={t.id} value={t.id}>{t.name}{t.active ? ' (đang dùng)' : ''}</option>)}
                 </select>
-                {active && !active.active && boardId && <button type="button" onClick={() => void run(async () => { await api.setActiveTimetable(boardId, active.id); await loadAll(); say('Đã đặt làm thời khóa biểu đang dùng.'); })} className="btn-ghost btn-sm max-lg:!min-h-[44px]">Đặt làm bản đang dùng</button>}
-                {active && <button type="button" aria-label="Xóa thời khóa biểu này" onClick={() => { if (window.confirm(`Xóa “${active.name}” cùng mọi tiết học và ghi chú của nó? Không thể hoàn tác.`)) void run(async () => { await api.deleteTimetable(active.id); await loadAll(); say('Đã xóa thời khóa biểu.'); }); }} className="btn-ghost btn-sm shrink-0 !text-rose-700 max-lg:!min-h-[44px] hover:!border-rose-300"><Trash2 className="h-4 w-4" aria-hidden /> Xóa</button>}
+                {canEdit && active && !active.active && boardId && <button type="button" onClick={() => void run(async () => { await api.setActiveTimetable(boardId, active.id); await loadAll(); say('Đã đặt làm thời khóa biểu đang dùng.'); })} className="btn-ghost btn-sm max-lg:!min-h-[44px]">Đặt làm bản đang dùng</button>}
+                {canEdit && active && <button type="button" aria-label="Xóa thời khóa biểu này" onClick={() => { if (window.confirm(`Xóa “${active.name}” cùng mọi tiết học và ghi chú của nó? Không thể hoàn tác.`)) void run(async () => { await api.deleteTimetable(active.id); await loadAll(); say('Đã xóa thời khóa biểu.'); }); }} className="btn-ghost btn-sm shrink-0 !text-rose-700 max-lg:!min-h-[44px] hover:!border-rose-300"><Trash2 className="h-4 w-4" aria-hidden /> Xóa</button>}
               </span>
             )}
           </div>
@@ -169,19 +181,20 @@ export function SchedulePage({ store, onOpenTask }: { store: BoardStore; onOpenT
             )}
           </div>
           {entries.length === 0 && events.length === 0 && !loading ? (
-            <p className="rounded-2xl border border-dashed border-brand-200 bg-white/70 p-8 text-center text-ink-2">Chưa có thời khóa biểu. Bấm “Nhập từ Excel” (có tệp mẫu để tải) hoặc “Thêm tiết” để nhập từng tiết.</p>
+            <p className="rounded-2xl border border-dashed border-brand-200 bg-white/70 p-8 text-center text-ink-2">{canEdit ? 'Chưa có thời khóa biểu. Bấm “Nhập từ Excel” (có tệp mẫu để tải) hoặc “Thêm tiết” để nhập từng tiết.' : 'Chưa có thời khóa biểu hay lịch công tác nào được chia sẻ.'}</p>
           ) : (
-            <TimetableViews mode={mode} entries={entries} events={events} notes={notes} anchor={anchor} setAnchor={setAnchor} filterValue={filterValue} canEdit
-              onEditEntry={setEditEntry} onEditEvent={(e) => { setTab('events'); setEventForm({ event: e }); }} onNote={saveNote} onPickDay={(d) => { setAnchor(d); setMode('day'); }} />
+            <TimetableViews mode={mode} entries={entries} events={events} notes={notes} anchor={anchor} setAnchor={setAnchor} filterValue={filterValue} canEdit={canEdit}
+              onEditEntry={(e) => { if (canEdit) setEditEntry(e); else say('Lịch này được chia sẻ ở chế độ chỉ xem. Chọn cách xem “Ngày” để đọc đủ nội dung tiết học.'); }} onEditEvent={(e) => { setTab('events'); if (canEdit) setEventForm({ event: e }); }} onNote={saveNote} onPickDay={(d) => { setAnchor(d); setMode('day'); }} />
           )}
         </>
       )}
 
       {tab === 'events' && (
-        <EventsView events={events} tasks={tasks} anchor={anchor} setAnchor={setAnchor} onAdd={() => void openNew(() => setEventForm({}))} onEdit={(e) => setEventForm({ event: e })}
+        <EventsView canEdit={canEdit} events={events} tasks={tasks} anchor={anchor} setAnchor={setAnchor} onAdd={() => void openNew(() => setEventForm({}))} onEdit={(e) => setEventForm({ event: e })}
           onOpenTask={(id) => onOpenTask(`p-${id}`)} onMakeTask={makeTaskFor} />
       )}
 
+      {shareOpen && <ShareTasksModal store={store} gmailOnly onClose={() => setShareOpen(false)} onChanged={say} />}
       {importing && <TimetableImport onImport={onImport} onClose={() => setImporting(false)} />}
       {editEntry && (
         <EntryEditor store={store} boardId={boardId ?? ''} entry={editEntry === 'new' ? undefined : editEntry} onSave={saveEntry} onDelete={editEntry !== 'new' ? removeEntry : undefined} onClose={() => setEditEntry(null)} />

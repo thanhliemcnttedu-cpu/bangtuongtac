@@ -18,6 +18,8 @@ interface Props {
   store: BoardStore;
   /** Có = đang sửa một việc riêng đã có (không đổi người nhận). */
   editing?: { boardId: string; task: TaskItem };
+  /** Thêm việc vào bảng việc riêng của người đã chia sẻ cho tôi quyền sửa (bỏ trống = bảng của tôi). */
+  targetBoardId?: string;
   onClose: () => void;
   onSaved: (message: string) => void;
 }
@@ -41,7 +43,7 @@ const PRESETS: { label: string; title: string; category: string; items: string[]
  * Thêm hoặc sửa một công việc cho "Công việc của tôi": nhóm, ghi chú, danh sách việc nhỏ, tệp và liên kết kèm theo, các mốc thời gian
  * (bắt đầu, hạn hoàn thành, hạn báo cáo), ưu tiên và lặp lại. Đây là việc CÁ NHÂN để tự theo dõi, không giao cho người khác.
  */
-export function MyTaskForm({ store, editing, onClose, onSaved }: Props) {
+export function MyTaskForm({ store, editing, targetBoardId, onClose, onSaved }: Props) {
   const t0 = editing?.task;
   const split = splitChecklist(t0?.instructions ?? '');
   const [title, setTitle] = useState(t0?.label ?? '');
@@ -110,8 +112,8 @@ export function MyTaskForm({ store, editing, onClose, onSaved }: Props) {
         await store.saveTask(editing.boardId, t0.id, { ...taskToInput(t0), ...base, assignedAt: t0.assignedAt ?? null, progress: t0.progress, completedAt: t0.completedAt ?? null, seriesId: t0.seriesId });
         onSaved('Đã lưu thay đổi.');
       } else {
-        const b = await store.ensurePersonalBoard();
-        await store.saveTask(b.id, null, { ...base, progress: 'todo' });
+        const bid = targetBoardId ?? (await store.ensurePersonalBoard()).id;
+        await store.saveTask(bid, null, { ...base, progress: 'todo' });
         onSaved('Đã thêm việc.');
       }
       onClose();
