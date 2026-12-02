@@ -149,7 +149,29 @@ export const startOfWeekMon = (d: Date): Date => { const x = new Date(d.getFullY
 const orderKey = (e: { period: number | null; startTime: string }): number => (e.startTime ? toMin(e.startTime) : (e.period ?? 99) * 1000);
 export const sortEntries = <T extends { weekday: number; period: number | null; startTime: string }>(list: T[]): T[] => [...list].sort((a, b) => a.weekday - b.weekday || (a.period ?? 99) - (b.period ?? 99) || orderKey(a) - orderKey(b));
 export const entriesOnDate = (entries: TimetableEntry[], d: Date): TimetableEntry[] => sortEntries(entries.filter((e) => e.weekday === weekdayOf(d)));
-export const timeLabel = (e: { period: number | null; startTime: string; endTime: string }): string => `${e.period !== null ? `Tiết ${e.period}` : ''}${e.period !== null && e.startTime ? ' · ' : ''}${e.startTime ? `${e.startTime}${e.endTime ? `–${e.endTime}` : ''}` : ''}`;
+const NOON = 12 * 60;
+/**
+ * Số tiết buổi sáng của thời khóa biểu, để gọi tiết buổi chiều là "Tiết 1 Chiều", "Tiết 2 Chiều"…
+ * (tiểu học không đánh số nối tiếp sang buổi chiều). Suy ra từ giờ bắt đầu: tiết chiều có số nhỏ nhất
+ * đứng sau bao nhiêu tiết sáng; mặc định buổi sáng 4 tiết. Trả 0 khi không có tiết chiều có giờ,
+ * hoặc khi tệp đã đánh số lại từ 1 cho buổi chiều.
+ */
+export function morningCount(entries: { period: number | null; startTime: string }[]): number {
+  const timed = entries.filter((e) => e.period !== null && validTime(e.startTime));
+  const aft = timed.filter((e) => toMin(e.startTime) >= NOON).map((e) => e.period as number);
+  if (aft.length === 0) return 0;
+  const maxMorning = Math.max(0, ...timed.filter((e) => toMin(e.startTime) < NOON).map((e) => e.period as number));
+  const minAft = Math.min(...aft);
+  return minAft <= maxMorning ? 0 : Math.min(minAft - 1, Math.max(maxMorning, 4));
+}
+/** Tên tiết: "Tiết 2" cho buổi sáng, "Tiết 1 Chiều" cho buổi chiều. `off` là kết quả của morningCount. */
+/** Tiết buổi chiều: theo giờ bắt đầu; không có giờ thì theo số tiết so với số tiết buổi sáng. */
+export const isAfternoon = (e: { period: number | null; startTime: string }, off = 0): boolean => (validTime(e.startTime) ? toMin(e.startTime) >= NOON : e.period !== null && off > 0 && e.period > off);
+export const periodLabel = (e: { period: number | null; startTime: string }, off = 0): string => {
+  if (e.period === null) return '';
+  return isAfternoon(e, off) ? `Tiết ${e.period > off ? e.period - off : e.period} Chiều` : `Tiết ${e.period}`;
+};
+export const timeLabel = (e: { period: number | null; startTime: string; endTime: string }, off = 0): string => `${periodLabel(e, off)}${e.period !== null && e.startTime ? ' · ' : ''}${e.startTime ? `${e.startTime}${e.endTime ? `–${e.endTime}` : ''}` : ''}`;
 
 /** Sự kiện rơi vào một ngày (kể cả sự kiện kéo dài nhiều ngày). */
 export function eventsOnDate(events: CalEvent[], d: Date): CalEvent[] {
