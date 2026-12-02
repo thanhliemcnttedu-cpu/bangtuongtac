@@ -11,6 +11,7 @@ import { TimetableImport } from './TimetableImport';
 import { EntryEditor } from './EntryEditor';
 import { EventForm, EventsView } from './EventsView';
 import { usePersonalView } from '../hooks/usePersonalView';
+import { sectionRole } from '../lib/shareEmails';
 import { PersonalViewBanner, PersonalViewPicker } from './PersonalViewPicker';
 import { ShareTasksModal } from './ShareTasksModal';
 
@@ -20,9 +21,9 @@ const MODES: [ViewMode, string][] = [['day', 'Ngày'], ['week', 'Tuần'], ['mon
  * Trang "Lịch": Thời khóa biểu (nhập từ Excel, xem theo ngày, tuần, tháng, lớp, môn, gắn giáo án vào từng tiết, ghi chú sau tiết dạy)
  * và Lịch công tác (họp, sinh hoạt tổ, dự giờ, tập huấn, nộp báo cáo… có thể tạo công việc nhắc từ sự kiện).
  */
-export function SchedulePage({ store, onOpenTask }: { store: BoardStore; onOpenTask: (taskKey: string) => void }) {
+export function SchedulePage({ store, myEmail, onOpenTask }: { store: BoardStore; /** Gmail đang đăng nhập: để biết ai đã chia sẻ Lịch cho tôi. */ myEmail: string; onOpenTask: (taskKey: string) => void }) {
   // Xem lịch của tôi, hoặc của thầy cô đã chia sẻ cho Gmail của tôi (chỉ xem / được sửa).
-  const pv = usePersonalView(store.boards);
+  const pv = usePersonalView(store.boards, 'lich', myEmail);
   const personal = pv.board;
   const canEdit = pv.canEdit;
   const [shareOpen, setShareOpen] = useState(false);
@@ -139,7 +140,7 @@ export function SchedulePage({ store, onOpenTask }: { store: BoardStore; onOpenT
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <PersonalViewPicker view={pv} id="sc-view" />
-          {!pv.other && <button type="button" onClick={() => setShareOpen(true)} className="btn-ghost max-lg:min-h-[44px]" aria-label="Chia sẻ Lịch với Gmail khác"><Share2 className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">Chia sẻ</span>{(pv.mine?.collaborators ?? []).length > 0 && <span className="ml-1 h-2 w-2 rounded-full bg-emerald-500" title="Đang chia sẻ" aria-hidden />}</button>}
+          {!pv.other && <button type="button" onClick={() => setShareOpen(true)} className="btn-ghost max-lg:min-h-[44px]" aria-label="Chia sẻ Lịch với Gmail khác"><Share2 className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">Chia sẻ</span>{(pv.mine?.collaborators ?? []).some((c) => pv.mine && sectionRole(pv.mine, c.email, 'lich')) && <span className="ml-1 h-2 w-2 rounded-full bg-emerald-500" title="Đang chia sẻ" aria-hidden />}</button>}
         <div className="flex rounded-full border-[1.5px] border-brand-200 bg-white p-0.5" role="tablist" aria-label="Chọn loại lịch">
           {([['tkb', 'Thời khóa biểu', CalendarDays], ['events', 'Lịch công tác', CalendarClock]] as const).map(([id, label, Icon]) => (
             <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold max-lg:min-h-[44px] ${tab === id ? 'bg-brand-600 text-white' : 'text-ink-2 hover:bg-brand-50'}`}><Icon className="h-4 w-4" aria-hidden /> {label}</button>
@@ -194,7 +195,7 @@ export function SchedulePage({ store, onOpenTask }: { store: BoardStore; onOpenT
           onOpenTask={(id) => onOpenTask(`p-${id}`)} onMakeTask={makeTaskFor} />
       )}
 
-      {shareOpen && <ShareTasksModal store={store} gmailOnly onClose={() => setShareOpen(false)} onChanged={say} />}
+      {shareOpen && <ShareTasksModal store={store} section="lich" onClose={() => setShareOpen(false)} onChanged={say} />}
       {importing && <TimetableImport onImport={onImport} onClose={() => setImporting(false)} />}
       {editEntry && (
         <EntryEditor store={store} boardId={boardId ?? ''} entry={editEntry === 'new' ? undefined : editEntry} onSave={saveEntry} onDelete={editEntry !== 'new' ? removeEntry : undefined} onClose={() => setEditEntry(null)} />

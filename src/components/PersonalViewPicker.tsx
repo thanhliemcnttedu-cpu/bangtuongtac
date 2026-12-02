@@ -9,7 +9,7 @@ export function PersonalViewPicker({ view, id }: { view: PersonalView; id: strin
       <label htmlFor={id} className="flex shrink-0 items-center gap-1 text-sm font-bold text-ink-2"><Users className="h-4 w-4 text-brand-700" aria-hidden /> Đang xem</label>
       <select id={id} className="input !min-h-[40px] min-w-0 max-w-[26rem] font-bold max-lg:!min-h-[44px]" value={view.other?.id ?? ''} onChange={(e) => view.pick(e.target.value)}>
         <option value="">Của tôi</option>
-        {view.shared.map((b) => <option key={b.id} value={b.id}>Của {b.ownerEmail ?? 'thầy cô khác'} ({b.access === 'editor' ? 'được sửa' : 'chỉ xem'})</option>)}
+        {view.shared.map((b) => <option key={b.id} value={b.id}>Của {b.ownerEmail ?? 'thầy cô khác'} ({view.roleOf(b) === 'editor' ? 'được sửa' : 'chỉ xem'})</option>)}
       </select>
     </span>
   );

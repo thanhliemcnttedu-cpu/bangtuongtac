@@ -298,6 +298,8 @@ export interface BoardSettings {
   titleStyle?: { b?: boolean; i?: boolean; u?: boolean; color?: string };
   /** Chỉ bảng việc riêng: chia sẻ "Công việc của tôi" bằng link. mode view = chỉ xem; edit = xem, và chủ sửa được khi đăng nhập đúng Gmail. key là mã riêng của link. */
   taskShare?: { mode: 'view' | 'edit'; key: string };
+  /** Chỉ bảng việc riêng: chia sẻ theo Gmail tách từng mục. Khóa là Gmail (chữ thường); viec = Công việc của tôi, lich = Lịch. Gmail không có ở đây mà vẫn được chia sẻ bảng thì coi như cả hai mục (kiểu cũ). */
+  shareSections?: Record<string, { viec?: CollabRole; lich?: CollabRole }>;
   /** Ảnh nền do giáo viên tải lên (data URL JPEG đã thu nhỏ); chỉ dùng khi background = 'custom'. */
   bgImage?: string;
   showAuthor: boolean;

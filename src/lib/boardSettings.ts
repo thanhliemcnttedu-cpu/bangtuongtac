@@ -152,6 +152,20 @@ function parseVennLabels(v: unknown): [string, string] {
 
 /** Chỉ nhận ảnh nền dạng data URL ảnh, ký tự base64 thuần và không quá lớn: dùng trong CSS url() nên phải chắc chắn không chứa gì khác. */
 export const MAX_BG_CHARS = 420_000;
+/** Chia sẻ theo Gmail từng mục của bảng việc riêng: chỉ nhận Gmail hợp lệ và quyền hợp lệ, tối đa 20 người. */
+export function parseShareSections(v: unknown): BoardSettings['shareSections'] | undefined {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+  const out: NonNullable<BoardSettings['shareSections']> = {};
+  const ok = (x: unknown): x is 'viewer' | 'editor' => x === 'viewer' || x === 'editor';
+  for (const [k, raw] of Object.entries(v as Record<string, unknown>).slice(0, 20)) {
+    if (!/^[^\s@]{1,64}@[^\s@]{1,190}$/.test(k) || !raw || typeof raw !== 'object') continue;
+    const r = raw as Record<string, unknown>;
+    const e = { ...(ok(r.viec) ? { viec: r.viec } : {}), ...(ok(r.lich) ? { lich: r.lich } : {}) };
+    if (e.viec || e.lich) out[k.toLowerCase()] = e;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 /** Chia sẻ công việc: chỉ nhận chế độ hợp lệ và mã gồm chữ, số, gạch (16–64 ký tự). */
 export function parseTaskShare(v: unknown): BoardSettings['taskShare'] | undefined {
   if (!v || typeof v !== 'object') return undefined;
@@ -197,6 +211,7 @@ export function parseSettings(raw: unknown): BoardSettings {
     cardSize: r.cardSize === 'wide' ? 'wide' : r.cardSize === 'compact' ? 'compact' : 'standard',
     ...(isBgImage(r.bgImage) ? { bgImage: r.bgImage } : {}),
     ...(parseTaskShare(r.taskShare) ? { taskShare: parseTaskShare(r.taskShare) } : {}),
+    ...(parseShareSections(r.shareSections) ? { shareSections: parseShareSections(r.shareSections) } : {}),
     ...(parseTitleStyle(r.titleStyle) ? { titleStyle: parseTitleStyle(r.titleStyle) } : {}),
     showAuthor: r.showAuthor !== false,
     showTime: r.showTime !== false,

@@ -20,6 +20,7 @@ import type { FeedbackActions } from './FeedbackPanel';
 import { getMyCardIds } from '../lib/peer';
 import { BoardMenu } from './BoardMenu';
 import { ConfirmModal } from './ConfirmModal';
+import { knownShareEmails } from '../lib/shareEmails';
 import { BulkGradeModal } from './BulkGradeModal';
 import { myCodes, rememberCode } from '../lib/editCode';
 import { DRIVE_MAX_BYTES, gatewayOf } from '../lib/drive';
@@ -627,7 +628,7 @@ export function BoardWorkspace({ board: savedBoard, store, role, onSelectBoard, 
         findMine={(name, taskId) => (canManage ? undefined : visibleBoard.cards.find((c) => mineSet.has(c.id) && !!c.editCode && c.taskId === taskId && nameKey(c.authorName) === nameKey(name)))}
         onReplace={async (c, d) => { try { await store.saveCardByCode(savedBoard.id, c.editCode as string, { title: c.title, body: d.body.trim(), authorName: c.authorName, unit: c.unit, keep: [], files: d.files, links: d.links }); setModal(null); showToast('Đã thay bằng bản mới.'); return null; } catch (e) { return e instanceof Error ? e.message : 'Không thay được bài.'; } }} onClose={() => setModal(null)} />}
       {modal === 'post' && visibleBoard.settings.scope !== 'team' && <QuickPostModal board={visibleBoard} roster={rosterNames} initialName={profile.name} initialUnit={profile.unit} initialTaskId={postTask} onSubmit={submitPost} onClose={() => setModal(null)} />}
-      {modal === 'share' && <ShareBoardModal board={board} canManage={canManage} access={access} myEmail={myEmail} initialTab={shareTab}
+      {modal === 'share' && <ShareBoardModal board={board} canManage={canManage} access={access} myEmail={myEmail} initialTab={shareTab} knownEmails={knownShareEmails(store.boards)}
         onInvite={(email, r) => store.inviteCollaborator(savedBoard.id, email, r)}
         onChangeRole={(email, r) => store.changeCollaboratorRole(savedBoard.id, email, r)}
         onRemove={(email) => store.removeCollaborator(savedBoard.id, email)}

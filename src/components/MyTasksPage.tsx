@@ -20,6 +20,7 @@ import { TaskDocs } from './TaskDocs';
 import { TaskStats } from './TaskStats';
 import { ShareTasksModal } from './ShareTasksModal';
 import { usePersonalView } from '../hooks/usePersonalView';
+import { sectionRole } from '../lib/shareEmails';
 import { PersonalViewBanner, PersonalViewPicker } from './PersonalViewPicker';
 import { renderRich } from '../lib/richText';
 
@@ -58,7 +59,7 @@ const closed = (s: MyStatus): boolean => s === 'done' || s === 'cancelled';
  */
 export function MyTasksPage({ store, myEmail, onOpenBoard, focusTask }: Props) {
   // Xem việc của tôi, hoặc việc riêng của thầy cô đã chia sẻ cho Gmail của tôi (chỉ xem / được sửa).
-  const pv = usePersonalView(store.boards);
+  const pv = usePersonalView(store.boards, 'viec', myEmail);
   const other = pv.other;
   const canEdit = pv.canEdit;
   const [assigned, setAssigned] = useState<AssignedTask[]>([]);
@@ -314,7 +315,7 @@ export function MyTasksPage({ store, myEmail, onOpenBoard, focusTask }: Props) {
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <PersonalViewPicker view={pv} id="mt-view" />
           {canEdit && <button type="button" onClick={() => setFormOpen(true)} className="btn-primary max-lg:min-h-[44px]"><SquarePlus className="h-4 w-4" aria-hidden /> Thêm việc</button>}
-          {!other && <button type="button" onClick={() => setShareOpen(true)} className="btn-ghost max-lg:min-h-[44px]" aria-label="Chia sẻ Công việc của tôi"><Share2 className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">Chia sẻ</span>{(personalShare || (pv.mine?.collaborators ?? []).length > 0) && <span className="ml-1 h-2 w-2 rounded-full bg-emerald-500" title="Đang chia sẻ" aria-hidden />}</button>}
+          {!other && <button type="button" onClick={() => setShareOpen(true)} className="btn-ghost max-lg:min-h-[44px]" aria-label="Chia sẻ Công việc của tôi"><Share2 className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">Chia sẻ</span>{(personalShare || (pv.mine?.collaborators ?? []).some((c) => pv.mine && sectionRole(pv.mine, c.email, 'viec'))) && <span className="ml-1 h-2 w-2 rounded-full bg-emerald-500" title="Đang chia sẻ" aria-hidden />}</button>}
           <div className="flex rounded-full border-[1.5px] border-brand-200 bg-white p-0.5" role="group" aria-label="Cách xem">
             {([['list', 'Danh sách', ListChecks], ['kanban', 'Kanban', Columns3], ['week', 'Lịch tuần', CalendarDays], ['stats', 'Thống kê', BarChart3]] as const).map(([id, label, Icon]) => (
               <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)} className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold max-lg:min-h-[44px] max-lg:min-w-[44px] max-lg:justify-center ${view === id ? 'bg-brand-600 text-white' : 'text-ink-2 hover:bg-brand-50'}`}><Icon className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">{label}</span></button>
@@ -436,7 +437,7 @@ export function MyTasksPage({ store, myEmail, onOpenBoard, focusTask }: Props) {
       {canEdit && <button type="button" onClick={() => setFormOpen(true)} className={`btn-primary fixed bottom-[92px] right-4 z-30 h-14 w-14 items-center justify-center !rounded-full !p-0 shadow-lift lg:hidden ${quickSeen ? 'hidden' : 'flex'}`} aria-label="Thêm công việc" title="Thêm công việc"><SquarePlus className="h-6 w-6" aria-hidden /></button>}
       {detail && <TaskDetailModal store={store} boardId={detail.boardId} taskId={detail.taskId} canEdit={detail.canEdit} onClose={() => { setDetail(null); void refreshItems(); }} onChanged={() => { setNow(Date.now()); void refreshItems(); }}
         onEdit={() => { setEditRef({ boardId: detail.boardId, taskId: detail.taskId }); }} />}
-      {shareOpen && <ShareTasksModal store={store} onClose={() => setShareOpen(false)} onChanged={saved} />}
+      {shareOpen && <ShareTasksModal store={store} section="viec" onClose={() => setShareOpen(false)} onChanged={saved} />}
       {formOpen && <MyTaskForm store={store} targetBoardId={other?.id} onClose={() => setFormOpen(false)} onSaved={saved} />}
       {editRef && editing && <MyTaskForm store={store} editing={{ boardId: editRef.boardId, task: editing }} onClose={() => setEditRef(null)} onSaved={saved} />}
     </main>

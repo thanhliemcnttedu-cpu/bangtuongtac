@@ -145,7 +145,7 @@ export default function App() {
     if (demoLogin) return <LoginScreen error="" onLogin={() => setDemoLogin(false)} onJoinCode={joinByCode} onOpenLink={openToken} />;
     if (showReports) return <Suspense fallback={<p className="p-10 text-center text-ink-2" role="status">Đang tải…</p>}><ReportsPage boards={owned} currentId={board?.id} /></Suspense>;
     if (showProfile) return <Suspense fallback={<p className="p-10 text-center text-ink-2" role="status">Đang tải…</p>}><ProfilePage store={store} /></Suspense>;
-    if (showSchedule) return <Suspense fallback={<p className="p-10 text-center text-ink-2" role="status">Đang tải…</p>}><SchedulePage store={store} onOpenTask={(key) => { setFocusTask((f) => ({ key, n: (f?.n ?? 0) + 1 })); go('my'); }} /></Suspense>;
+    if (showSchedule) return <Suspense fallback={<p className="p-10 text-center text-ink-2" role="status">Đang tải…</p>}><SchedulePage store={store} myEmail={accounts.current?.email ?? ''} onOpenTask={(key) => { setFocusTask((f) => ({ key, n: (f?.n ?? 0) + 1 })); go('my'); }} /></Suspense>;
     if (showMy) return <Suspense fallback={<p className="p-10 text-center text-ink-2" role="status">Đang tải…</p>}><MyTasksPage store={store} myEmail={accounts.current?.email ?? ''} onOpenBoard={pick} focusTask={focusTask} /></Suspense>;
     if (showHome && !store.loading) return <Dashboard boards={navBoards} currentId={board?.id} canCreate={canCreate} onOpen={pick} onCreate={() => setCreating(true)}
       onArchive={async (ids) => { for (const id of ids) await store.setArchived(id, true); }} onTrash={async (ids) => { for (const id of ids) await store.setTrashed(id, true); }} />;

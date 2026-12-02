@@ -26,6 +26,8 @@ interface Props {
   onChangeRole: (email: string, role: CollabRole) => Promise<void>;
   onRemove: (email: string) => Promise<void>;
   onLeave: () => Promise<void>;
+  /** Các Gmail đã từng chia sẻ ở bảng hoặc mục khác, để chọn lại ở tab Giáo viên. */
+  knownEmails?: string[];
 }
 
 const MODES: { id: LinkMode; title: string; desc: string; icon: typeof Eye }[] = [
@@ -34,7 +36,7 @@ const MODES: { id: LinkMode; title: string; desc: string; icon: typeof Eye }[] =
   { id: 'locked', title: 'Khóa nộp bài', desc: 'Hết giờ: giữ nguyên bài đã nộp, không nhận thêm.', icon: Lock },
 ];
 
-export function ShareBoardModal({ board, canManage, onChangeLinkMode, onRegenerateLink, onChangeJoinCode, onToggleJoin, onChangeModeration, onClose, access, myEmail, initialTab = 'students', onInvite, onChangeRole, onRemove, onLeave }: Props) {
+export function ShareBoardModal({ board, canManage, onChangeLinkMode, onRegenerateLink, onChangeJoinCode, onToggleJoin, onChangeModeration, onClose, access, myEmail, initialTab = 'students', onInvite, onChangeRole, onRemove, onLeave, knownEmails }: Props) {
   const [tab, setTab] = useState<'students' | 'teachers'>(initialTab);
   const url = `${window.location.origin}/b/${board.shareToken}`;
   const [qr, setQr] = useState('');
@@ -124,7 +126,7 @@ export function ShareBoardModal({ board, canManage, onChangeLinkMode, onRegenera
             className={`btn btn-sm !min-h-[40px] max-lg:!min-h-[44px] ${tab === id ? 'bg-white text-brand-700 shadow-soft' : 'text-ink-2'}`}>{label}</button>
         ))}
       </div>
-      {tab === 'teachers' && <TeacherSharePanel board={board} access={access} myEmail={myEmail} onInvite={onInvite} onChangeRole={onChangeRole} onRemove={onRemove} onLeave={onLeave} />}
+      {tab === 'teachers' && <TeacherSharePanel board={board} access={access} myEmail={myEmail} onInvite={onInvite} onChangeRole={onChangeRole} onRemove={onRemove} onLeave={onLeave} knownEmails={knownEmails} />}
       {tab === 'students' && (
       <div className="grid gap-5 sm:grid-cols-[200px_1fr]">
         <div className="flex flex-col items-center gap-2">

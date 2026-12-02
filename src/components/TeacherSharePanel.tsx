@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { LogOut, Mail, Trash2, UserPlus } from 'lucide-react';
 import type { BoardAccess, BoardData, CollabRole } from '../types/board';
+import { EmailSuggestions } from './EmailSuggestions';
 
 interface Props {
   board: BoardData;
@@ -12,6 +13,8 @@ interface Props {
   onChangeRole: (email: string, role: CollabRole) => Promise<void>;
   onRemove: (email: string) => Promise<void>;
   onLeave: () => Promise<void>;
+  /** Các Gmail đã từng chia sẻ ở bảng hoặc mục khác: hiện để chọn lại, không phải gõ. */
+  knownEmails?: string[];
 }
 
 const ROLE_LABEL: Record<CollabRole, string> = { editor: 'Đồng quản lý', viewer: 'Chỉ xem' };
@@ -32,7 +35,7 @@ function Avatar({ email }: { email: string }) {
 }
 
 /** Chia sẻ bảng với giáo viên khác theo Gmail: mời, đổi quyền, gỡ quyền, hoặc tự rời khỏi bảng được chia sẻ. */
-export function TeacherSharePanel({ board, access, myEmail, onInvite, onChangeRole, onRemove, onLeave }: Props) {
+export function TeacherSharePanel({ board, access, myEmail, onInvite, onChangeRole, onRemove, onLeave, knownEmails = [] }: Props) {
   const isOwner = access === 'owner';
   const collaborators = board.collaborators ?? [];
   const [email, setEmail] = useState('');
@@ -114,6 +117,7 @@ export function TeacherSharePanel({ board, access, myEmail, onInvite, onChangeRo
             </select>
             <button type="submit" disabled={busy} className="btn-primary shrink-0"><UserPlus className="h-4 w-4" aria-hidden /> Mời</button>
           </div>
+          <EmailSuggestions emails={knownEmails.filter((m) => !collaborators.some((c) => c.email === m))} disabled={busy} onPick={(m) => { setEmail(m); setInvited(null); setError(''); }} />
           <p className="text-xs text-ink-2">{ROLE_HINT[role]}</p>
           {error && <p role="alert" className="text-sm font-bold text-rose-700">{error}</p>}
           {invited && (
