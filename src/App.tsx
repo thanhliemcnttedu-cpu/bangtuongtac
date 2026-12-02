@@ -11,6 +11,7 @@ import { useAccounts } from './hooks/useAccounts';
 import { useBoardStore } from './hooks/useBoardStore';
 import { AccountMenu } from './components/AccountMenu';
 import { ConfirmModal } from './components/ConfirmModal';
+import { AuthorModal } from './components/AuthorModal';
 import { BoardWorkspace } from './components/BoardWorkspace';
 import { LoginScreen } from './components/LoginScreen';
 import { NotificationBell } from './components/NotificationBell';
@@ -41,6 +42,7 @@ export default function App() {
   const [role, setRole] = useState<ViewerRole>('owner');
   const [creating, setCreating] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [authorOpen, setAuthorOpen] = useState(false);
   // Hộp xóa tài khoản: files = số tệp trong kho (null = đang đếm), err = máy chủ chưa cài chức năng.
   const [delAccount, setDelAccount] = useState<null | { files: number | null; err: string }>(null);
   const openDeleteAccount = (): void => {
@@ -195,7 +197,7 @@ export default function App() {
         </div>
       )}
       <div className="lg:flex">
-      {teacherNav && <NavRail variant="rail" active={activePage} onGo={go} onArchive={() => setArchiveOpen(true)} storedCount={storedCount} hasBoard={!!board} />}
+      {teacherNav && <NavRail variant="rail" onAuthor={() => setAuthorOpen(true)} active={activePage} onGo={go} onArchive={() => setArchiveOpen(true)} storedCount={storedCount} hasBoard={!!board} />}
       {/* Cột nội dung cao ít nhất bằng màn hình: nội dung ngắn thì chân trang vẫn nằm sát đáy trang. */}
       <div className="flex min-h-[calc(100dvh-4rem)] min-w-0 flex-1 flex-col">
       <div className="flex-1">{renderBody()}</div>
@@ -219,7 +221,7 @@ export default function App() {
       </footer>
       </div>
       </div>
-      {teacherNav && <NavRail variant="bar" onCreate={canCreate && !store.linkToken && !demoLogin ? () => setCreating(true) : undefined} active={activePage} onGo={go} onArchive={() => setArchiveOpen(true)} storedCount={storedCount} hasBoard={!!board} />}
+      {teacherNav && <NavRail variant="bar" onAuthor={() => setAuthorOpen(true)} onCreate={canCreate && !store.linkToken && !demoLogin ? () => setCreating(true) : undefined} active={activePage} onGo={go} onArchive={() => setArchiveOpen(true)} storedCount={storedCount} hasBoard={!!board} />}
 
       <Suspense fallback={null}>
       {help && <SystemHelpModal isReal={accounts.isReal} initialTab={help} hasBoard={!!board && (board.access ?? 'owner') !== 'guest'} onOpenDrive={() => { setHelp(null); setMyTasks(false); setReports(false); setHome(false); setDriveRequest(true); }} onResult={setMissingParts} onClose={() => setHelp(null)} />}
@@ -237,6 +239,7 @@ export default function App() {
           {delAccount.err && <p role="alert" className="rounded-2xl bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900">{delAccount.err}</p>}
         </ConfirmModal>
       )}
+      {authorOpen && <AuthorModal onClose={() => setAuthorOpen(false)} />}
       {creating && <CreateBoardModal extraTemplates={myTemplates} onCreate={createBoard} onClose={() => setCreating(false)} />}
       {archiveOpen && (
         <ArchiveManagerModal boards={owned} onClose={() => setArchiveOpen(false)} onOpen={pick}
