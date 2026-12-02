@@ -16,9 +16,8 @@ interface Props {
   isFiltered: boolean;
   /** Người xem không phải giáo viên chỉ có Lưới thẻ + Chia cột. */
   allowedViews: ViewMode[];
-  /** Giáo viên: xóa mọi bài đang hiển thị theo bộ lọc (số bài, hàm mở hộp xác nhận). */
-  deletableCount?: number;
-  onDeleteShown?: () => void;
+  /** Số bài đã nộp trong các dòng đang hiển thị (bảng danh sách còn có dòng của người chưa nộp). */
+  cardCount: number;
   /** Giáo viên: thao tác với các bài đã tích chọn. */
   bulk?: {
     count: number;
@@ -54,7 +53,7 @@ const TIME_OPTIONS: { value: TimeFilter; label: string }[] = [
 ];
 
 export function MultiFilterBar({
-  board, filters, view, resultCount, onChange, onViewChange, onClear, isFiltered, allowedViews, deletableCount, onDeleteShown, bulk }: Props) {
+  board, filters, view, resultCount, onChange, onViewChange, onClear, isFiltered, allowedViews, cardCount, bulk }: Props) {
   const [focused, setFocused] = useState(false);
   // Điện thoại: các ô lọc ẩn sau nút "Bộ lọc" (kèm số điều kiện đang chọn) để không chiếm cả màn hình.
   const [openFilters, setOpenFilters] = useState(false);
@@ -83,7 +82,7 @@ export function MultiFilterBar({
               onChange={(e) => onChange({ search: e.target.value })}
               onFocus={() => setFocused(true)}
               onBlur={() => setTimeout(() => setFocused(false), 120)}
-              placeholder={board.mode === 'classroom' ? 'Tìm tên học sinh hoặc tổ…' : 'Tìm tên giáo viên hoặc trường…'}
+              placeholder={board.mode === 'classroom' ? 'Tìm tên học sinh hoặc tổ…' : board.settings.scope === 'team' ? 'Tìm tên thành viên hoặc nhóm…' : 'Tìm tên giáo viên hoặc trường…'}
               aria-label="Tìm theo tên người nộp"
               className="input pl-9"
             />
@@ -176,13 +175,10 @@ export function MultiFilterBar({
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-ink-2">
           <span aria-live="polite" className="inline-flex items-center gap-1.5">
             <Rows3 className="h-4 w-4" aria-hidden />
-            Hiển thị <b className="text-ink">{resultCount}</b> kết quả
+            {cardCount === resultCount
+              ? <>Hiển thị <b className="text-ink">{resultCount}</b> bài nộp</>
+              : <>Hiển thị <b className="text-ink">{resultCount}</b> dòng, trong đó <b className="text-ink">{cardCount}</b> bài đã nộp</>}
           </span>
-          {onDeleteShown && (deletableCount ?? 0) > 0 && (
-            <button type="button" onClick={onDeleteShown} className="btn-ghost btn-sm hover:!border-rose-300 hover:!bg-rose-50 hover:!text-rose-700">
-              <Trash2 className="h-3.5 w-3.5" aria-hidden /> Xóa {deletableCount} bài đang hiển thị
-            </button>
-          )}
           {filters.time === 'session' && (
             <button type="button" onClick={onClear} disabled={!isFiltered} className="btn-ghost btn-sm">
               <X className="h-3.5 w-3.5" aria-hidden /> Xóa bộ lọc

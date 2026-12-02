@@ -154,7 +154,7 @@ export function SchedulePage({ store, onOpenTask }: { store: BoardStore; onOpenT
                   {tts.map((t) => <option key={t.id} value={t.id}>{t.name}{t.active ? ' (đang dùng)' : ''}</option>)}
                 </select>
                 {active && !active.active && boardId && <button type="button" onClick={() => void run(async () => { await api.setActiveTimetable(boardId, active.id); await loadAll(); say('Đã đặt làm thời khóa biểu đang dùng.'); })} className="btn-ghost btn-sm max-lg:!min-h-[44px]">Đặt làm bản đang dùng</button>}
-                {active && <button type="button" aria-label="Xóa thời khóa biểu này" onClick={() => { if (window.confirm(`Xóa “${active.name}” cùng mọi tiết học và ghi chú của nó? Không thể hoàn tác.`)) void run(async () => { await api.deleteTimetable(active.id); await loadAll(); say('Đã xóa thời khóa biểu.'); }); }} className="btn-ghost btn-sm !px-2 max-lg:!min-h-[44px] max-lg:!min-w-[44px] hover:!border-rose-300 hover:!text-rose-700"><Trash2 className="h-4 w-4" aria-hidden /></button>}
+                {active && <button type="button" aria-label="Xóa thời khóa biểu này" onClick={() => { if (window.confirm(`Xóa “${active.name}” cùng mọi tiết học và ghi chú của nó? Không thể hoàn tác.`)) void run(async () => { await api.deleteTimetable(active.id); await loadAll(); say('Đã xóa thời khóa biểu.'); }); }} className="btn-ghost btn-sm shrink-0 !text-rose-700 max-lg:!min-h-[44px] hover:!border-rose-300"><Trash2 className="h-4 w-4" aria-hidden /> Xóa</button>}
               </span>
             )}
           </div>

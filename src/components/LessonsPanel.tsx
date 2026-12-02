@@ -432,7 +432,7 @@ export function LessonsPanel({ board, canManage, canSubmit, now, actions }: Prop
           <span>
             <span className="block text-base font-extrabold">{w.panel}</span>
             <span className="block text-xs text-ink-2">
-              {board.lessons.length} {w.lessonLower} · {board.pinned.length} tài liệu · {board.tasks.length} bài tập / yêu cầu{board.program ? ` · ${board.program}` : ''}
+              {board.settings.scope === 'team' ? `${board.tasks.length} công việc · ${board.pinned.length} tài liệu` : `${board.lessons.length} ${w.lessonLower} · ${board.pinned.length} tài liệu · ${board.tasks.length} bài tập / yêu cầu`}{board.program ? ` · ${board.program}` : ''}
             </span>
           </span>
         </span>

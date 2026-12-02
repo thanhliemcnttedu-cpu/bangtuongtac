@@ -12,7 +12,7 @@ import { countdown, formatDateTime } from '../lib/lessons';
 import { TaskDocs } from './TaskDocs';
 import { repeatLabel } from '../lib/recurrence';
 
-const STATUS_TEXT: Record<MyStatus, string> = { todo: 'Chưa làm', doing: 'Đang làm', waiting: 'Chờ bổ sung', postponed: 'Hoãn', cancelled: 'Đã hủy', done: 'Đã xong', overdue: 'Quá hạn' };
+const STATUS_TEXT: Record<MyStatus, string> = { todo: 'Chưa thực hiện', doing: 'Đang thực hiện', waiting: 'Chờ bổ sung', postponed: 'Hoãn', cancelled: 'Đã hủy', done: 'Hoàn thành', overdue: 'Quá hạn' };
 const STATUS_CHIP: Record<MyStatus, string> = {
   todo: PROGRESS_META.todo.chip, doing: PROGRESS_META.doing.chip, waiting: PROGRESS_META.waiting.chip, postponed: PROGRESS_META.postponed.chip, cancelled: PROGRESS_META.cancelled.chip,
   done: 'bg-emerald-100 text-emerald-900 ring-emerald-300', overdue: 'bg-rose-100 text-rose-900 ring-rose-300',

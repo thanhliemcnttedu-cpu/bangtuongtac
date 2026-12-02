@@ -474,7 +474,7 @@ export function BoardWorkspace({ board: savedBoard, store, role, onSelectBoard, 
         {!canView && role === 'guest' && visibleBoard.cards.some((c) => mineSet.has(c.id)) && (
           <Suspense fallback={null}><MyWorkStepper cards={visibleBoard.cards.filter((c) => mineSet.has(c.id))} teacher={board.mode === 'classroom' ? 'cô' : board.settings.scope === 'team' ? 'tổ trưởng' : 'giảng viên'} team={board.settings.scope === 'team'} onEdit={() => { setEditCodePick(undefined); setModal('edit-mine'); }} /></Suspense>
         )}
-        {canView && <DataBoardSummary kpis={kpis} active={filters.progress} hasRoster={savedBoard.roster.length > 0} onSelect={(p) => patchFilters({ progress: p })} />}
+        {canView && <DataBoardSummary kpis={kpis} active={filters.progress} hasRoster={savedBoard.roster.length > 0} team={board.settings.scope === 'team'} onSelect={(p) => patchFilters({ progress: p })} />}
 
         {!canView && role === 'guest' && (
           <div className="flex flex-wrap items-center gap-3 rounded-3xl border-[1.5px] border-amber-200 bg-amber-50/80 px-4 py-3" role="group" aria-label="Tìm bài của mình">
@@ -494,8 +494,7 @@ export function BoardWorkspace({ board: savedBoard, store, role, onSelectBoard, 
 
         <MultiFilterBar board={visibleBoard} filters={filters} view={effectiveView} resultCount={filtered.length}
           onChange={patchFilters} onViewChange={setView} onClear={clearFilters} isFiltered={isFiltered(filters)} allowedViews={allowedViews}
-          deletableCount={canManage ? filtered.filter((r) => r.card).length : 0}
-          onDeleteShown={canManage ? () => { setToDelete({ cardIds: filtered.flatMap((r) => (r.card ? [r.card.id] : [])), scope: 'shown' }); setModal('confirm-cards'); } : undefined}
+          cardCount={filtered.filter((r) => r.card).length}
           bulk={canManage ? (() => {
             const shown = filtered.flatMap((r) => (r.card ? [r.card.id] : []));
             return {

@@ -37,7 +37,7 @@ const STATUS_CHIP: Record<MyStatus, string> = {
   todo: PROGRESS_META.todo.chip, doing: PROGRESS_META.doing.chip, waiting: PROGRESS_META.waiting.chip, postponed: PROGRESS_META.postponed.chip, cancelled: PROGRESS_META.cancelled.chip,
   done: 'bg-emerald-100 text-emerald-900 ring-emerald-300', overdue: 'bg-rose-100 text-rose-900 ring-rose-300',
 };
-const STATUS_TEXT: Record<MyStatus, string> = { todo: 'Chưa làm', doing: 'Đang làm', waiting: 'Chờ bổ sung', postponed: 'Hoãn', cancelled: 'Đã hủy', done: 'Đã xong', overdue: 'Quá hạn' };
+const STATUS_TEXT: Record<MyStatus, string> = { todo: 'Chưa thực hiện', doing: 'Đang thực hiện', waiting: 'Chờ bổ sung', postponed: 'Hoãn', cancelled: 'Đã hủy', done: 'Hoàn thành', overdue: 'Quá hạn' };
 const PRIORITY_DOT = { high: 'bg-rose-500', normal: 'bg-sky-500', low: 'bg-slate-400' } as const;
 const PRIORITY_TEXT = { high: 'Cao', normal: 'Vừa', low: 'Thấp' } as const;
 /** Kanban việc riêng: năm cột (đã hủy không hiện ở Kanban, chỉ hiện ở danh sách). */
@@ -62,6 +62,15 @@ export function MyTasksPage({ store, myEmail, onOpenBoard, focusTask }: Props) {
   const [category, setCategory] = useState<string>('all');
   const [query, setQuery] = useState('');
   const [view, setView] = useState<'list' | 'kanban' | 'week' | 'stats'>('list');
+  // Nút (+) nổi trên điện thoại: ẩn khi khối "Thêm nhanh" đang trong màn hình để không đè lên nút "Thêm".
+  const [quickSeen, setQuickSeen] = useState(false);
+  useEffect(() => {
+    const el = document.getElementById('mt-quick');
+    if (!el) { setQuickSeen(false); return; }
+    const io = new IntersectionObserver(([e]) => setQuickSeen(e.isIntersecting));
+    io.observe(el);
+    return () => io.disconnect();
+  }, [view]);
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
   const [now, setNow] = useState(() => Date.now());
   const [error, setError] = useState('');
@@ -413,7 +422,7 @@ export function MyTasksPage({ store, myEmail, onOpenBoard, focusTask }: Props) {
         </section>
       )}
 
-      <button type="button" onClick={() => setFormOpen(true)} className="btn-primary fixed bottom-[92px] right-4 z-30 flex h-14 w-14 items-center justify-center !rounded-full !p-0 shadow-lift lg:hidden" aria-label="Thêm công việc" title="Thêm công việc"><SquarePlus className="h-6 w-6" aria-hidden /></button>
+      <button type="button" onClick={() => setFormOpen(true)} className={`btn-primary fixed bottom-[92px] right-4 z-30 h-14 w-14 items-center justify-center !rounded-full !p-0 shadow-lift lg:hidden ${quickSeen ? 'hidden' : 'flex'}`} aria-label="Thêm công việc" title="Thêm công việc"><SquarePlus className="h-6 w-6" aria-hidden /></button>
       {detail && <TaskDetailModal store={store} boardId={detail.boardId} taskId={detail.taskId} canEdit={detail.canEdit} onClose={() => { setDetail(null); void refreshItems(); }} onChanged={() => { setNow(Date.now()); void refreshItems(); }}
         onEdit={() => { setEditRef({ boardId: detail.boardId, taskId: detail.taskId }); }} />}
       {shareOpen && <ShareTasksModal store={store} onClose={() => setShareOpen(false)} onChanged={saved} />}
@@ -433,7 +442,7 @@ function QuickAdd({ onAdd, onFull }: { onAdd: (title: string) => Promise<void>; 
     try { await onAdd(title.trim()); setTitle(''); } finally { setBusy(false); }
   };
   return (
-    <form onSubmit={(e) => void submit(e)} className="flex flex-wrap items-end gap-2 rounded-2xl border-[1.5px] border-brand-100 bg-white p-3" aria-label="Thêm nhanh việc riêng">
+    <form id="mt-quick" onSubmit={(e) => void submit(e)} className="flex flex-wrap items-end gap-2 rounded-2xl border-[1.5px] border-brand-100 bg-white p-3" aria-label="Thêm nhanh việc riêng">
       <div className="min-w-[200px] flex-1 basis-64">
         <label htmlFor="mt-title" className="field-label">Thêm nhanh một việc riêng</label>
         <input id="mt-title" className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ví dụ: Soạn đề kiểm tra giữa kỳ" />

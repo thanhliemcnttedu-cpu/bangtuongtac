@@ -47,8 +47,8 @@ export function SubmissionTableView({ rows, board, canManage, onOpen, onSetStatu
               <ClipboardCopy className="h-4 w-4" aria-hidden /> {copied ? 'Đã sao chép' : 'Sao chép danh sách chưa nộp'}
             </button>
           )}
-          <button type="button" onClick={exportCsv} className="btn-primary btn-sm">
-            <Download className="h-4 w-4" aria-hidden /> Xuất CSV
+          <button type="button" onClick={exportCsv} className="btn-ghost btn-sm">
+            <Download className="h-4 w-4" aria-hidden /> Xuất Excel (CSV)
           </button>
         </div>
       </div>
