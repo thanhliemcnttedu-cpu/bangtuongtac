@@ -313,6 +313,7 @@ export function BoardWorkspace({ board: savedBoard, store, role, onSelectBoard, 
     onTeacherStars: (cardId, stars) => store.setTeacherStars(savedBoard.id, cardId, stars),
     onGrade: (cardId, grade, note) => store.setGrade(savedBoard.id, cardId, grade, note),
     onReassign: (cardId, member) => store.reassignCard(savedBoard.id, cardId, member),
+    onFindByCode: (code) => store.findCardByCode(savedBoard.id, code),
   };
 
   const existingIds = useMemo(() => new Set(savedBoard.cards.map((c) => c.id)), [savedBoard.cards]);

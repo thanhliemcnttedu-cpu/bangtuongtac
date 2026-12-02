@@ -4,10 +4,10 @@ import type { BoardData, CardComment, SubmissionCard } from '../types/board';
 import { checkComment, MAX_COMMENT } from '../lib/moderation';
 import { formatRelative } from '../lib/format';
 import { formatGrade, parseGrade } from '../lib/grade';
-import { formatStars, getMyComments, getMyRatings, ratingAvg } from '../lib/peer';
+import { formatStars, getClaim, getMyComments, getMyRatings, ratingAvg, rememberClaim, rememberMyCard } from '../lib/peer';
 import { StarsDisplay, StarsInput } from './StarRating';
-import { formatEditCode } from '../lib/editCode';
-import { normalize, rosterMatcher } from '../lib/boardLogic';
+import { formatEditCode, normalizeEditCode } from '../lib/editCode';
+import { classPart, normalize, rosterMatcher } from '../lib/boardLogic';
 
 const PROFILE_KEY = 'bt.lastProfile';
 const COMMENT_DELETE_MS = 15 * 60_000;
@@ -66,8 +66,13 @@ export interface FeedbackActions {
   onGrade: (cardId: string, grade: number | null, note: string) => Promise<void>;
   /** Gán bài cho thành viên trong danh sách (khi học sinh gõ sai tên). */
   onReassign: (cardId: string, member: { name: string; unit: string }) => Promise<void>;
+  /** Tìm bài theo mã sửa bài (học sinh sang máy khác lấy lại tên của mình để nhận xét). */
+  onFindByCode?: (code: string) => Promise<SubmissionCard | null>;
 }
 
+function loadUnit(): string {
+  try { return (JSON.parse(localStorage.getItem(PROFILE_KEY) ?? '{}') as { unit?: string }).unit ?? ''; } catch { return ''; }
+}
 function loadName(): string {
   try { return (JSON.parse(localStorage.getItem(PROFILE_KEY) ?? '{}') as { name?: string }).name ?? ''; } catch { return ''; }
 }
@@ -200,6 +205,44 @@ export function FeedbackPanel({ card, board, fb }: { card: SubmissionCard; board
   const [rateMsg, setRateMsg] = useState('');
 
   const [author, setAuthor] = useState(loadName);
+  // Trình duyệt này đã nộp bài ở bảng: dùng đúng tên (và lớp) trên bài đã nộp làm tên người nhận xét, không cho gõ tên khác.
+  const myCard = fb.canManage ? undefined : [...board.cards].reverse().find((c) => fb.isMine(c.id) && c.authorName.trim() !== '');
+  // Sang máy khác: em nhập mã sửa bài để lấy lại đúng tên của mình (nhớ theo từng bảng).
+  const [claim, setClaim] = useState(() => (fb.canManage ? null : getClaim(board.id)));
+  const lockedName = myCard?.authorName.trim() || claim?.name || '';
+  const lockedUnit = myCard ? myCard.unit : claim?.unit ?? '';
+  // Bảng lớp học: học sinh không gõ tên tự do (hay đặt biệt danh), chỉ chọn tên trong danh sách lớp;
+  // bảng chưa có danh sách thì lấy tên các bạn đã nộp bài.
+  const kid = board.mode === 'classroom' && !fb.canManage;
+  const people = useMemo(() => {
+    const src = board.roster.length > 0 ? board.roster.map((m) => ({ name: m.name.trim(), unit: m.unit })) : board.cards.map((c) => ({ name: c.authorName.trim(), unit: c.unit }));
+    const seen = new Map<string, { name: string; unit: string }>();
+    for (const p of src) { if (p.name) { const k = `${normalize(p.name)}|${normalize(classPart(p.unit))}`; if (!seen.has(k)) seen.set(k, p); } }
+    return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+  }, [board.roster, board.cards]);
+  const groups = useMemo(() => [...new Set(people.map((p) => classPart(p.unit)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi', { numeric: true })), [people]);
+  const [group, setGroup] = useState(() => classPart(loadUnit()));
+  const groupOk = groups.includes(group);
+  const inGroup = groups.length > 1 ? (groupOk ? people.filter((p) => classPart(p.unit) === group) : []) : people;
+  const picked = inGroup.find((p) => p.name === author);
+  const commentName = lockedName || (kid ? picked?.name ?? '' : author);
+  const [code, setCode] = useState('');
+  const [codeMsg, setCodeMsg] = useState('');
+  const [codeBusy, setCodeBusy] = useState(false);
+  const claimByCode = async (): Promise<void> => {
+    setCodeMsg('');
+    if (normalizeEditCode(code).length < 6) { setCodeMsg('Mã sửa bài có ít nhất 6 ký tự. Em xem lại mã nhé.'); return; }
+    setCodeBusy(true);
+    try {
+      const found = await fb.onFindByCode?.(code);
+      if (!found || !found.authorName.trim()) { setCodeMsg('Không tìm thấy bài nào ở bảng này với mã đó. Em xem lại mã nhé.'); return; }
+      const who = { name: found.authorName.trim(), unit: found.unit };
+      rememberClaim(board.id, who);
+      rememberMyCard(found.id);
+      setClaim(who);
+      setCode('');
+    } catch { setCodeMsg('Chưa kiểm tra được mã. Em thử lại nhé.'); } finally { setCodeBusy(false); }
+  };
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -228,12 +271,13 @@ export function FeedbackPanel({ card, board, fb }: { card: SubmissionCard; board
     e.preventDefault();
     setError('');
     setSent(null);
+    if (kid && !commentName) { setError('Em hãy chọn tên của mình trong danh sách (hoặc nhập mã sửa bài) rồi mới gửi nhận xét.'); return; }
     setSending(true);
     try {
-      const posted = await fb.onComment(card.id, author, text);
+      const posted = await fb.onComment(card.id, commentName, text);
       setText('');
       setSent(posted.status ?? 'visible');
-      try { const raw = JSON.parse(localStorage.getItem(PROFILE_KEY) ?? '{}') as Record<string, string>; localStorage.setItem(PROFILE_KEY, JSON.stringify({ ...raw, name: author.trim() })); } catch { /* bỏ qua */ }
+      try { const raw = JSON.parse(localStorage.getItem(PROFILE_KEY) ?? '{}') as Record<string, string>; localStorage.setItem(PROFILE_KEY, JSON.stringify({ ...raw, name: commentName.trim() })); } catch { /* bỏ qua */ }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không gửi được nhận xét.');
     } finally {
@@ -300,10 +344,55 @@ export function FeedbackPanel({ card, board, fb }: { card: SubmissionCard; board
             <form onSubmit={(e) => void send(e)} noValidate className="mt-3 space-y-2 border-t border-brand-100 pt-3">
               <p className="flex items-start gap-1.5 text-xs text-ink-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden />Hãy góp ý nhẹ nhàng: nêu điều bạn thích và điều có thể làm tốt hơn. Từ ngữ không lành mạnh sẽ bị chặn tự động.{board.settings.moderation === 'manual' ? ' Nhận xét cần giáo viên duyệt mới hiện.' : ''}</p>
               {mine && <p className="text-xs text-ink-2">Đây là bài của bạn: bạn có thể trả lời các bạn ở đây.</p>}
-              <div>
-                <label htmlFor={`cm-name-${card.id}`} className="field-label">Tên của bạn</label>
-                <input id={`cm-name-${card.id}`} className="input" value={author} maxLength={40} onChange={(e) => setAuthor(e.target.value)} placeholder="Ví dụ: Bạn Minh Anh" autoComplete="name" />
-              </div>
+              {lockedName ? (
+                <p className="rounded-2xl border-2 border-emerald-500 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+                  Em nhận xét với tên: <b className="text-base font-extrabold text-emerald-700">{lockedName}</b>{lockedUnit ? <> · <b className="font-extrabold text-emerald-700">{lockedUnit}</b></> : null}
+                  <span className="block text-xs text-emerald-800">Tên lấy theo bài em đã nộp ở bảng này nên không đổi được.</span>
+                </p>
+              ) : kid ? (
+                <div className="space-y-2 rounded-2xl border-2 border-rose-300 bg-rose-50/60 p-3">
+                  <p className="text-sm font-extrabold text-ink">Em là ai? <span className="text-rose-600">*</span> <span className="font-normal text-ink-2">Chọn đúng tên của em, không gõ biệt danh.</span></p>
+                  {people.length === 0 ? (
+                    <p className="text-sm font-bold text-amber-800">Bảng chưa có danh sách lớp và chưa có bạn nào nộp bài. Em hãy nộp bài trước rồi quay lại nhận xét nhé.</p>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {groups.length > 1 && (
+                        <div>
+                          <label htmlFor={`cm-group-${card.id}`} className="field-label">Lớp / tổ của em</label>
+                          <select id={`cm-group-${card.id}`} className="input" value={groupOk ? group : ''} onChange={(e) => { setGroup(e.target.value); setAuthor(''); setError(''); }}>
+                            <option value="">Chọn lớp / tổ…</option>
+                            {groups.map((g) => <option key={g} value={g}>{g}</option>)}
+                          </select>
+                        </div>
+                      )}
+                      <div>
+                        <label htmlFor={`cm-name-${card.id}`} className="field-label">Tên của em</label>
+                        <select id={`cm-name-${card.id}`} className="input" value={picked?.name ?? ''} disabled={inGroup.length === 0} onChange={(e) => { setAuthor(e.target.value); setError(''); }}>
+                          <option value="">{inGroup.length === 0 ? 'Chọn lớp / tổ trước…' : 'Chọn tên của em…'}</option>
+                          {inGroup.map((p) => <option key={`${p.name}|${p.unit}`} value={p.name}>{p.name}</option>)}
+                        </select>
+                      </div>
+                    </div>
+                  )}
+                  {people.length > 0 && <p className="text-xs text-ink-2">Không thấy tên em? {board.roster.length > 0 ? 'Em báo với thầy cô để thêm tên vào danh sách lớp.' : 'Em hãy nộp bài trước, tên em sẽ có ở đây.'}</p>}
+                  {fb.onFindByCode && (
+                    <div className="border-t border-rose-200 pt-2">
+                      <label htmlFor={`cm-code-${card.id}`} className="field-label">Em đã nộp bài ở máy khác? Nhập mã sửa bài (mã dự phòng) của em</label>
+                      <div className="flex flex-wrap gap-2">
+                        <input id={`cm-code-${card.id}`} className="input min-w-0 flex-1 font-mono uppercase tracking-widest" value={code} maxLength={16} autoComplete="off" placeholder="Mã sửa bài"
+                          onChange={(e) => { setCode(e.target.value); setCodeMsg(''); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void claimByCode(); } }} />
+                        <button type="button" disabled={codeBusy || !code.trim()} onClick={() => void claimByCode()} className="btn-ghost btn-sm shrink-0">{codeBusy ? 'Đang kiểm tra…' : 'Lấy lại tên'}</button>
+                      </div>
+                      {codeMsg ? <p role="alert" className="mt-1 text-xs font-bold text-rose-700">{codeMsg}</p> : <p className="mt-1 text-xs text-ink-2">Mã hiện ra lúc em nộp bài. Quên mã thì em hỏi thầy cô.</p>}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div>
+                  <label htmlFor={`cm-name-${card.id}`} className="field-label">Tên của bạn</label>
+                  <input id={`cm-name-${card.id}`} className="input" value={author} maxLength={40} onChange={(e) => setAuthor(e.target.value)} placeholder="Ví dụ: Bạn Minh Anh" autoComplete="name" />
+                </div>
+              )}
               <div>
                 <label htmlFor={`cm-body-${card.id}`} className="field-label">Nhận xét</label>
                 <textarea id={`cm-body-${card.id}`} rows={3} className="input min-h-[80px] py-2" value={text} maxLength={MAX_COMMENT + 50}

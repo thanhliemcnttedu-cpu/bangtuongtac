@@ -5,6 +5,11 @@ import type { SubmissionCard } from '../types/board';
 const RATINGS_KEY = 'bt.myRatings';
 const CARDS_KEY = 'bt.myCards';
 const COMMENTS_KEY = 'bt.myComments';
+const CLAIMS_KEY = 'bt.myClaims';
+
+/** Tên đã lấy lại bằng mã sửa bài ở từng bảng (học sinh sang máy khác): dùng làm tên người nhận xét. */
+export const getClaim = (boardId: string): { name: string; unit: string } | null => read<Record<string, { name: string; unit: string }>>(CLAIMS_KEY, {})[boardId] ?? null;
+export function rememberClaim(boardId: string, who: { name: string; unit: string }): void { write(CLAIMS_KEY, { ...read<Record<string, { name: string; unit: string }>>(CLAIMS_KEY, {}), [boardId]: who }); }
 
 function read<T>(key: string, fallback: T): T {
   try { const raw = localStorage.getItem(key); return raw ? (JSON.parse(raw) as T) : fallback; } catch { return fallback; }
