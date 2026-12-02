@@ -175,7 +175,7 @@ export default function App() {
             {canCreate && !store.linkToken && !demoLogin && (
               <button type="button" onClick={() => setCreating(true)} className={`btn-ghost ${teacherNav ? 'max-sm:!hidden' : ''}`}><Plus className="h-4 w-4" aria-hidden /><span className="hidden xl:inline">Tạo bảng</span></button>
             )}
-            <AccountMenu accounts={accounts.accounts} current={accounts.current} isReal={accounts.isReal} error={accounts.error} role={role}
+            <AccountMenu accounts={accounts.accounts} current={accounts.current} isReal={accounts.isReal} error={accounts.error} role={role} team={board?.settings.scope === 'team'}
               onSwitch={(a) => void accounts.switchTo(a)} onAddAnother={() => void accounts.addAnother()} onLogout={() => void accounts.logout()} onRoleChange={setRole} />
           </div>
         </div>

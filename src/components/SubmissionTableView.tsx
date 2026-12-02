@@ -19,7 +19,7 @@ export function SubmissionTableView({ rows, board, canManage, onOpen, onSetStatu
   const cardIds = rows.flatMap((r) => (r.card ? [r.card.id] : []));
   const allOn = cardIds.length > 0 && !!selection && cardIds.every((id) => selection.ids.has(id));
   const [copied, setCopied] = useState(false);
-  const unitLabel = board.mode === 'classroom' ? 'Tổ / Lớp' : 'Trường / Đơn vị';
+  const unitLabel = board.settings.scope === 'team' ? 'Nhóm / khối' : board.mode === 'classroom' ? 'Tổ / Lớp' : 'Trường / Đơn vị';
   const missing = rows.filter((r) => r.progress === 'not_submitted' || r.progress === 'in_progress');
 
   const exportCsv = (): void => downloadCsv(reportFilename(board, 'danh-sach-nop-bai'), buildReport(board, rows));

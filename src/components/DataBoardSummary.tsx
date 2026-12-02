@@ -25,7 +25,7 @@ interface Item {
 
 export function DataBoardSummary({ kpis, active, onSelect, hasRoster = true, team = false }: Props) {
   const all: Item[] = [
-    { key: 'total', filter: 'all', label: hasRoster ? 'Tổng người tham gia' : 'Người đã nộp bài', value: String(kpis.total), hint: hasRoster ? 'Theo danh sách sĩ số' : 'Tên hiện khi nộp bài', icon: <Users className="h-5 w-5" />, tone: 'text-brand-700 bg-brand-100' },
+    { key: 'total', filter: 'all', label: hasRoster ? 'Tổng người tham gia' : 'Người đã nộp bài', value: String(kpis.total), hint: hasRoster ? (team ? 'Theo danh sách thành viên' : 'Theo danh sách sĩ số') : 'Tên hiện khi nộp bài', icon: <Users className="h-5 w-5" />, tone: 'text-brand-700 bg-brand-100' },
     { key: 'submitted', filter: 'submitted', label: 'Đã nộp bài', value: String(kpis.submitted), hint: 'Có ít nhất 1 bài', icon: <CheckCircle2 className="h-5 w-5" />, tone: 'text-emerald-700 bg-emerald-100' },
     { key: 'waiting', filter: 'waiting', label: 'Chờ duyệt / Đang làm', value: String(kpis.waiting), hint: team ? 'Cần tổ trưởng xem' : 'Cần giáo viên xem', icon: <Hourglass className="h-5 w-5" />, tone: 'text-amber-800 bg-amber-100' },
     { key: 'not', filter: 'not_submitted', label: 'Chưa nộp', value: String(kpis.notSubmitted), hint: team ? 'Cần nhắc nộp' : 'Nhắc bài cuối giờ', icon: <Clock3 className="h-5 w-5" />, tone: 'text-rose-700 bg-rose-100' },

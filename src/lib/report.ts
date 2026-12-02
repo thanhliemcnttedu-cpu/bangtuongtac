@@ -4,7 +4,7 @@ import { taskProgress } from './lessons';
 
 /** Bảng báo cáo đầy đủ: một dòng mỗi thành viên, có điểm và nhận xét. Dùng chung cho CSV, bảng danh sách và in. */
 export function buildReport(board: BoardData, rows: BoardRow[]): string[][] {
-  const unitLabel = board.mode === 'classroom' ? (board.settings.scope === 'grade' ? 'Lớp / Tổ' : 'Tổ / Lớp') : 'Trường / Đơn vị';
+  const unitLabel = board.settings.scope === 'team' ? 'Nhóm / khối' : board.mode === 'classroom' ? (board.settings.scope === 'grade' ? 'Lớp / Tổ' : 'Tổ / Lớp') : 'Trường / Đơn vị';
   const header = ['STT', 'Họ tên', unitLabel, 'Trạng thái', 'Tên bài', 'Nhiệm vụ', 'Số đính kèm', 'Thời gian nộp', 'Nộp lại lúc', 'Số lần nộp lại', 'Nộp muộn', 'Điểm', 'Nhận xét'];
   const body = rows.map((r, i) => [
     String(i + 1),

@@ -392,7 +392,7 @@ export function BoardWorkspace({ board: savedBoard, store, role, onSelectBoard, 
                 <h1 className="text-[clamp(1.35rem,2.8vw,2.1rem)] font-extrabold leading-tight tracking-tight" style={titleCss(board.settings.titleStyle)}>{board.title}</h1>
                 {board.subtitle && <p className="mt-1 break-words text-sm text-ink-2 [overflow-wrap:anywhere]">{board.subtitle}</p>}
                 <div className="mt-2 flex flex-wrap gap-2">
-                  <span className="chip bg-brand-100 text-brand-800 ring-brand-200">{board.mode === 'classroom' ? 'Chế độ Lớp học' : 'Chế độ Tập huấn'}</span>
+                  <span className="chip bg-brand-100 text-brand-800 ring-brand-200">{board.settings.scope === 'team' ? 'Tổ / nhóm công tác' : board.mode === 'classroom' ? 'Chế độ Lớp học' : 'Chế độ Tập huấn'}</span>
                   <span className={`chip ${board.linkMode === 'guest_post' ? 'bg-emerald-100 text-emerald-800 ring-emerald-200' : board.linkMode === 'locked' ? 'bg-rose-100 text-rose-800 ring-rose-200' : 'bg-slate-100 text-slate-700 ring-slate-200'}`}>
                     {board.linkMode === 'guest_post' ? 'Đang nhận bài, không cần tài khoản' : board.linkMode === 'locked' ? 'Đã khóa nộp bài' : 'Link chỉ xem'}
                   </span>
@@ -510,7 +510,7 @@ export function BoardWorkspace({ board: savedBoard, store, role, onSelectBoard, 
 
         {!canView && (
           <p className="rounded-2xl bg-brand-50 px-4 py-2 text-sm text-brand-800">
-            Bạn đang xem với vai trò {role === 'guest' ? (board.mode === 'classroom' ? 'học sinh' : 'học viên') : 'khách chỉ xem'}: chỉ thấy bài đã duyệt{role === 'guest' ? ' và bài của chính bạn' : ''}.
+            Bạn đang xem với vai trò {role === 'guest' ? (board.settings.scope === 'team' ? 'thành viên' : board.mode === 'classroom' ? 'học sinh' : 'học viên') : 'khách chỉ xem'}: chỉ thấy bài đã duyệt{role === 'guest' ? ' và bài của chính bạn' : ''}.
           </p>
         )}
 
@@ -548,7 +548,7 @@ export function BoardWorkspace({ board: savedBoard, store, role, onSelectBoard, 
 
       {showFab && role === 'guest' && !fabLocked && (
         <button type="button" onClick={() => { setEditCodePick(undefined); setModal('edit-mine'); }}
-          className={`btn-ghost fixed bottom-[calc(max(1.25rem,env(safe-area-inset-bottom))+4.5rem)] right-5 z-[19] !min-h-[44px] bg-white/95 text-sm shadow-soft sm:right-8 ${scrolled ? 'max-sm:!hidden' : ''}`}>
+          className={`btn-ghost fixed bottom-[calc(max(1.25rem,env(safe-area-inset-bottom))+4.5rem)] right-5 z-[19] !min-h-[44px] bg-white/95 text-sm shadow-soft sm:right-8 ${scrolled || (board.settings.scope === 'team' && visibleBoard.cards.some((c) => mineSet.has(c.id))) ? 'max-sm:!hidden' : ''}`}>
           <KeyRound className="h-4 w-4" aria-hidden /> Sửa bài đã nộp
         </button>
       )}

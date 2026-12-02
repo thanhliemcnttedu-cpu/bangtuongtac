@@ -49,7 +49,7 @@ export function TaskStats({ tasks, items, now }: { tasks: MyTask[]; items: TaskS
     const blob = new Blob([buildCsv(inRangeTasks, items, now)], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = `thong-ke-cong-viec-${new Date(now).toISOString().slice(0, 10)}.csv`;
+    a.href = url; a.download = `thong-ke-cong-viec-${new Date(now - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(a); a.click(); a.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 2000);
   };

@@ -9,6 +9,8 @@ interface Props {
   isReal: boolean;
   error: string;
   role: ViewerRole;
+  /** Đang mở bảng tổ / nhóm công tác: gọi vai theo tổ trưởng và thành viên. */
+  team?: boolean;
   onSwitch: (a: GmailAccount) => void;
   onAddAnother: () => void;
   onLogout: () => void;
@@ -33,7 +35,13 @@ const ROLES: { id: ViewerRole; label: string }[] = [
   { id: 'viewonly', label: 'Phụ huynh / dự giờ (chỉ xem)' },
 ];
 
-export function AccountMenu({ accounts, current, isReal, error, role, onSwitch, onAddAnother, onLogout, onRoleChange }: Props) {
+const TEAM_ROLES: typeof ROLES = [
+  { id: 'owner', label: 'Tổ trưởng (chủ bảng)' },
+  { id: 'guest', label: 'Thành viên (link nộp bài)' },
+  { id: 'viewonly', label: 'Khách (chỉ xem)' },
+];
+
+export function AccountMenu({ accounts, current, isReal, error, role, team = false, onSwitch, onAddAnother, onLogout, onRoleChange }: Props) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -91,7 +99,7 @@ export function AccountMenu({ accounts, current, isReal, error, role, onSwitch, 
           <div className="border-t border-brand-100 bg-brand-50/60 p-3">
             <label htmlFor="role-select" className="mb-1 block text-xs font-extrabold text-ink-2">Xem bảng với vai trò (để thử quyền)</label>
             <select id="role-select" value={role} onChange={(e) => onRoleChange(e.target.value as ViewerRole)} className="input !min-h-[40px]">
-              {ROLES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+              {(team ? TEAM_ROLES : ROLES).map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
             </select>
           </div>
         </div>

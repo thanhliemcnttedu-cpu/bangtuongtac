@@ -34,7 +34,8 @@ export function TeamMatrix({ matrix }: { matrix: Matrix }) {
     const blob = buildXlsx([{ name: 'Theo doi', rows: matrixRows(matrix, formatFull), widths: [6, 26, 16, ...matrix.tasks.map(() => 24), 10, 10, 14, 10, 30, 30] }]);
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = `theo-doi-to-${matrix.range.from.toISOString().slice(0, 10)}.xlsx`;
+    a.href = url; const d = matrix.range.from;
+    a.download = `theo-doi-to-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.xlsx`; // ngày theo giờ máy, toISOString lùi một ngày ở Việt Nam
     document.body.appendChild(a); a.click(); a.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 4000);
   };
