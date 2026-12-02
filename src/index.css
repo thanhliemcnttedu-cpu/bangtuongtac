@@ -97,6 +97,7 @@
   @media (pointer: coarse) { .input, select.input, textarea.input { font-size: 16px; } }
   /* Hộp thoại: dùng chiều cao thấy được thật của Safari (dvh) và chừa vùng an toàn dưới đáy khi là tờ trượt trên điện thoại. */
   .modal-box { max-height: 92vh; max-height: 92dvh; }
+  @media (min-width: 640px) and (max-height: 880px) { .modal-box { max-height: 97vh; max-height: 97dvh; } }
   @media (max-width: 639px) { .modal-box { padding-bottom: max(1.25rem, env(safe-area-inset-bottom)); } }
   .chip { @apply inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ring-1 ring-inset; }
 }

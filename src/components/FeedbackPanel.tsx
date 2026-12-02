@@ -11,6 +11,44 @@ import { normalize, rosterMatcher } from '../lib/boardLogic';
 
 const PROFILE_KEY = 'bt.lastProfile';
 const COMMENT_DELETE_MS = 15 * 60_000;
+/** Tự chấm lưu thành một nhận xét đặc biệt của chính người nộp: "Tự chấm: 4/5 sao – lời tự nhận xét". */
+const SELF_RE = /^Tự chấm: ([1-5])\/5 sao(?: – ([\s\S]*))?$/;
+const isSelf = (c: CardComment, card: SubmissionCard): boolean => SELF_RE.test(c.body) && normalize(c.author) === normalize(card.authorName);
+
+/** Em tự chấm bài của mình: phải gõ đúng họ tên đã ghi khi nộp thì mới chấm được. */
+function SelfRating({ card, fb }: { card: SubmissionCard; fb: FeedbackActions }) {
+  const [name, setName] = useState('');
+  const [stars, setStars] = useState(0);
+  const [note, setNote] = useState('');
+  const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'pending'>('idle');
+  const [error, setError] = useState('');
+  const nameOk = normalize(name) === normalize(card.authorName) && name.trim() !== '';
+  const save = async (): Promise<void> => {
+    setError(''); setState('saving');
+    try {
+      const posted = await fb.onComment(card.id, card.authorName, `Tự chấm: ${stars}/5 sao${note.trim() ? ` – ${note.trim()}` : ''}`);
+      setState(posted.status === 'pending' ? 'pending' : 'saved');
+    } catch (e) { setError(e instanceof Error ? e.message : 'Không lưu được.'); setState('idle'); }
+  };
+  return (
+    <Section title="Em tự chấm bài của mình" tone="bg-amber-50">
+      <div className="space-y-2">
+        <div>
+          <label htmlFor={`self-name-${card.id}`} className="field-label">Gõ đúng họ tên em đã ghi khi nộp bài <span className="text-rose-600">*</span></label>
+          <input id={`self-name-${card.id}`} className={`input ${name.trim() && !nameOk ? '!border-rose-400' : nameOk ? '!border-emerald-500' : ''}`} value={name} onChange={(e) => { setName(e.target.value); setState('idle'); }} autoComplete="off" placeholder="Họ và tên của em" />
+          {name.trim() !== '' && !nameOk && <p className="mt-1 text-xs font-bold text-rose-700">Tên chưa khớp với tên trên bài. Em gõ lại đúng họ tên nhé.</p>}
+          {nameOk && <p className="mt-1 text-xs font-bold text-emerald-700">Đúng tên rồi. Em chấm sao cho bài của mình.</p>}
+        </div>
+        <StarsInput label="Số sao em tự chấm" value={stars} onChange={(n) => { setStars(n); setState('idle'); }} disabled={!nameOk} />
+        <input className="input" value={note} maxLength={200} disabled={!nameOk} onChange={(e) => { setNote(e.target.value); setState('idle'); }} aria-label="Lời tự nhận xét" placeholder="Em thấy bài mình tốt ở đâu, cần sửa gì? (không bắt buộc)" />
+        <button type="button" disabled={!nameOk || stars < 1 || state === 'saving'} onClick={() => void save()} className="btn-primary btn-sm">{state === 'saving' ? 'Đang lưu…' : 'Lưu tự chấm'}</button>
+        {state === 'saved' && <p role="status" className="text-sm font-bold text-emerald-700">Đã lưu phần tự chấm của em.</p>}
+        {state === 'pending' && <p role="status" className="text-sm font-bold text-amber-800">Đã gửi. Cô duyệt xong thì phần tự chấm sẽ hiện.</p>}
+        {error && <p role="alert" className="text-sm font-bold text-rose-700">{error}</p>}
+      </div>
+    </Section>
+  );
+}
 
 /** Các thao tác Đánh giá & nhận xét do Workspace cấp cho thẻ đang xem. */
 export interface FeedbackActions {
@@ -170,7 +208,11 @@ export function FeedbackPanel({ card, board, fb }: { card: SubmissionCard; board
   const live = useMemo(() => (text.trim() ? checkComment(text) : null), [text]);
   const warn = live && !live.ok && (live.problem === 'profanity' || live.problem === 'contact') ? live.message : '';
   // Giáo viên thấy tất cả; học sinh thấy nhận xét đã hiện + nhận xét đang chờ duyệt của chính mình.
-  const shown = (card.comments ?? []).filter((c) => fb.canManage || (c.status ?? 'visible') === 'visible' || (c.status === 'pending' && getMyComments()[c.id] !== undefined));
+  // Phần tự chấm mới nhất của người nộp (hiện riêng một khung); học sinh không thấy nó lẫn trong danh sách nhận xét.
+  const selfList = (card.comments ?? []).filter((c) => isSelf(c, card) && ((c.status ?? 'visible') === 'visible' || fb.canManage || getMyComments()[c.id] !== undefined));
+  const selfLast = [...selfList].sort((a, b) => a.at.localeCompare(b.at)).pop();
+  const selfMatch = selfLast ? SELF_RE.exec(selfLast.body) : null;
+  const shown = (card.comments ?? []).filter((c) => fb.canManage ? !(isSelf(c, card) && (c.status ?? 'visible') === 'visible') : !isSelf(c, card)).filter((c) => fb.canManage || (c.status ?? 'visible') === 'visible' || (c.status === 'pending' && getMyComments()[c.id] !== undefined));
   const visibleCount = shown.filter((c) => (c.status ?? 'visible') === 'visible').length;
   const pendingCount = fb.canManage ? shown.filter((c) => c.status === 'pending').length : 0;
 
@@ -222,7 +264,7 @@ export function FeedbackPanel({ card, board, fb }: { card: SubmissionCard; board
           </div>
           {fb.canInteract && (
             <div className="mt-2">
-              {mine ? <p className="text-sm text-ink-2">Đây là bài của bạn nên bạn không chấm sao được. Hãy chờ các bạn khác nhé!</p>
+              {mine ? <p className="text-sm text-ink-2">Đây là bài của bạn: sao ở đây do các bạn khác chấm.{open && settings.peerComments ? ' Bạn tự chấm ở khung “Em tự chấm bài của mình” bên dưới.' : ''}</p>
                 : !open ? <p className="text-sm text-ink-2">Bài đang chờ giáo viên duyệt.</p>
                   : (
                     <>
@@ -235,6 +277,18 @@ export function FeedbackPanel({ card, board, fb }: { card: SubmissionCard; board
           )}
         </Section>
       )}
+
+      {selfMatch && (
+        <Section title={`${card.authorName} tự chấm`} tone="bg-amber-50">
+          <div className="flex flex-wrap items-center gap-3">
+            <StarsDisplay value={Number(selfMatch[1])} size={20} label={`Tự chấm ${selfMatch[1]} trên 5 sao`} />
+            <span className="text-sm font-extrabold">{selfMatch[1]}/5 sao</span>
+            {selfLast?.status === 'pending' && <span className="text-xs font-bold text-amber-800">(đang chờ giáo viên duyệt)</span>}
+          </div>
+          {selfMatch[2] && <p className="mt-1 whitespace-pre-line break-words text-sm">“{selfMatch[2]}”</p>}
+        </Section>
+      )}
+      {fb.canInteract && mine && open && settings.peerComments && <SelfRating key={card.id} card={card} fb={fb} />}
 
       {(settings.peerComments || shown.length > 0) && (
         <Section title={`Nhận xét của các bạn (${visibleCount}${pendingCount > 0 ? ` · ${pendingCount} chờ duyệt` : ''})`}>

@@ -4,7 +4,7 @@ import type {
   BoardData, BoardRow, CardLayoutPatch, CardStatus, FilterState, Lesson, PinnedResource, RosterMember, SubmissionCard, TaskItem, ViewMode, ViewerRole,
 } from '../types/board';
 import type { BoardStore } from '../hooks/useBoardStore';
-import { EMPTY_FILTERS, applyFilters, buildRows, computeKpis, isFiltered, nameKey, sortRows } from '../lib/boardLogic';
+import { EMPTY_FILTERS, applyFilters, buildRows, classPart, computeKpis, isFiltered, nameKey, sortRows } from '../lib/boardLogic';
 import { BACKGROUNDS, FONTS, ICONS, titleCss } from '../lib/boardSettings';
 import type { BoardMetaPatch } from '../lib/boardApi';
 import { DataBoardSummary } from './DataBoardSummary';
@@ -102,7 +102,8 @@ export function BoardWorkspace({ board: savedBoard, store, role, onSelectBoard, 
   const [metaDraft, setMetaDraft] = useState<BoardMetaPatch | null>(null);
   const board = useMemo<BoardData>(() => (metaDraft ? { ...savedBoard, ...metaDraft } : savedBoard), [savedBoard, metaDraft]);
   const [view, setView] = useState<ViewMode>(savedBoard.settings.defaultView);
-  const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS);
+  // Bảng cả khối: học sinh vào là thấy bài của lớp mình trước (lớp đã ghi ở lần nộp gần nhất); đổi lớp ở ô lọc.
+  const [filters, setFilters] = useState<FilterState>(() => ({ ...EMPTY_FILTERS, unitClass: role === 'guest' && savedBoard.settings.scope === 'grade' ? classPart(loadProfile().unit) : '' }));
   const [shareTab, setShareTab] = useState<'students' | 'teachers'>('students');
   const [modal, setModal] = useState<'post' | 'share' | 'roster' | 'resource' | 'duplicate' | 'activity' | 'gradebook' | 'details' | 'lesson' | 'task' | 'task-share' | 'task-report' | 'period' | 'training' | 'material' | 'drive' | 'edit-mine' | 'confirm-card' | 'confirm-cards' | 'confirm-lesson' | 'confirm-task' | 'confirm-material' | 'confirm-clear' | 'confirm-trash' | 'confirm-archive' | null>(null);
   const [slideStart, setSlideStart] = useState<string | null>(null);
@@ -271,6 +272,7 @@ export function BoardWorkspace({ board: savedBoard, store, role, onSelectBoard, 
       );
       setMyPosts((m) => ({ ...m, [card.id]: Date.now() }));
       try { localStorage.setItem(PROFILE_KEY, JSON.stringify({ name: card.authorName, unit: card.unit })); } catch { /* bỏ qua */ }
+      if (!canManage && savedBoard.settings.scope === 'grade') patchFilters({ unitClass: classPart(card.unit) });
       setModal(null);
       if (card.editCode && !canManage) {
         rememberCode({ code: card.editCode, title: card.title, token: savedBoard.shareToken, at: Date.now() });
@@ -412,7 +414,7 @@ export function BoardWorkspace({ board: savedBoard, store, role, onSelectBoard, 
             {canView && <button type="button" onClick={() => { setShareTab('students'); setModal('share'); }} className="btn-primary"><Share2 className="h-4 w-4" aria-hidden /> Chia sẻ & QR</button>}
             <button type="button" disabled={slideItems.length === 0} onClick={() => setSlideStart(slideItems[0]?.card.id ?? null)} className="btn-ghost max-sm:!hidden"><Presentation className="h-4 w-4" aria-hidden /> Trình chiếu</button>
             {canManage && <button type="button" onClick={menuActions.onSettings} title="Cài đặt bảng" className="btn-ghost max-sm:!hidden"><Settings className="h-4 w-4" aria-hidden /> Cài đặt bảng</button>}
-            {isOwner && <button type="button" onClick={menuActions.onTrash} className="btn-ghost max-sm:!hidden hover:!border-rose-300 hover:!bg-rose-50 hover:!text-rose-700"><Trash2 className="h-4 w-4" aria-hidden /> Xóa bảng</button>}
+
             <span className="ml-auto"><BoardMenu board={board} canManage={canManage} isOwner={isOwner} canView={canView} actions={{ ...menuActions, onSlides: slideItems.length > 0 ? () => setSlideStart(slideItems[0]?.card.id ?? null) : undefined, onAddPost: canManage && showFab ? () => { setPostTask(undefined); setModal('post'); } : undefined }} /></span>
           </div>
         </header>
@@ -494,7 +496,7 @@ export function BoardWorkspace({ board: savedBoard, store, role, onSelectBoard, 
 
         <MultiFilterBar board={visibleBoard} filters={filters} view={effectiveView} resultCount={filtered.length}
           onChange={patchFilters} onViewChange={setView} onClear={clearFilters} isFiltered={isFiltered(filters)} allowedViews={allowedViews}
-          cardCount={filtered.filter((r) => r.card).length}
+          cardCount={filtered.filter((r) => r.card).length} simple={!canView}
           bulk={canManage ? (() => {
             const shown = filtered.flatMap((r) => (r.card ? [r.card.id] : []));
             return {

@@ -66,22 +66,22 @@ export function SlidePresentationModal({ items, startCardId, board, canManage, o
         </div>
       </header>
 
-      <main key={card.id} className={`pop-in grid min-h-0 flex-1 gap-6 overflow-y-auto p-4 sm:p-8 lg:gap-10 ${hasMedia ? 'lg:grid-cols-[1.15fr_1fr]' : 'mx-auto w-full max-w-4xl'}`}>
+      <main key={card.id} className={`pop-in grid min-h-0 flex-1 gap-6 overflow-y-auto p-4 sm:p-6 lg:gap-8 ${hasMedia ? 'lg:grid-cols-[1.15fr_1fr] lg:overflow-hidden' : 'mx-auto w-full max-w-4xl'}`}>
         {hasMedia && (
-          <div className="flex min-h-[220px] flex-col gap-4">
+          <div className="flex min-h-[220px] flex-col gap-4 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
             <div className="flex flex-wrap items-center gap-2"><DownloadFiles key={card.id} card={card} /></div>
             {media.map((a, i) => <AttachmentView key={`${a.name}-${i}`} attachment={a} />)}
           </div>
         )}
-        <div className="flex flex-col justify-center gap-4">
+        <div className={`flex flex-col gap-3 ${hasMedia ? 'lg:min-h-0 lg:overflow-y-auto lg:pr-2' : 'justify-center'}`}>
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge progress={card.status} />
             {card.late && <span className="chip bg-orange-100 text-orange-900 ring-orange-200">Nộp muộn</span>}
             {canManage && card.grade !== undefined && <span className="chip bg-teal2-100 text-base text-teal2-700 ring-teal2-500/30">Điểm {String(card.grade).replace('.', ',')}</span>}
             <span className="text-sm font-bold text-ink-2">{taskLabel}</span>
           </div>
-          <h2 className="text-[clamp(1.8rem,4vw,3.4rem)] font-extrabold leading-tight tracking-tight">{card.title}</h2>
-          <p className="text-[clamp(1.1rem,2vw,1.75rem)] font-extrabold text-brand-700">
+          <h2 className="text-[clamp(1.5rem,2.6vw,2.4rem)] font-extrabold leading-tight tracking-tight">{card.title}</h2>
+          <p className="text-[clamp(1.05rem,1.6vw,1.45rem)] font-extrabold text-brand-700">
             {card.authorName}
             {card.unit && <span className="font-bold text-ink-2"> · {card.unit}</span>}
           </p>

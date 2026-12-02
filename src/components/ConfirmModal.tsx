@@ -19,7 +19,10 @@ export function ConfirmModal({ title, children, confirmLabel, danger = false, re
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const ok = !requireText || typed.trim().toLowerCase() === requireText.toLowerCase();
+  // Bỏ dấu rồi mới so: bộ gõ đặt dấu kiểu cũ (XOÁ) hay kiểu mới (XÓA), gõ không dấu (XOA) hoặc DELETE đều được.
+  const plain = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
+  const ok = !requireText || plain(typed) === plain(requireText) || plain(typed) === 'delete';
+  const hint = requireText && plain(requireText) === 'xoa' ? 'XÓA (hoặc XOÁ, XOA, DELETE)' : requireText;
 
   const go = async (): Promise<void> => {
     setBusy(true);
@@ -28,12 +31,14 @@ export function ConfirmModal({ title, children, confirmLabel, danger = false, re
   };
 
   return (
-    <ModalShell title={title} onClose={onClose}>
-      <div className="space-y-3 text-sm text-ink-2">{children}</div>
+    <ModalShell title={title} onClose={onClose} maxWidth="max-w-xl">
+      <div className="space-y-3 text-base leading-relaxed text-ink-2">{children}</div>
       {requireText && (
-        <div className="mt-3">
-          <label htmlFor="cf-text" className="field-label">Gõ “{requireText}” để xác nhận</label>
-          <input id="cf-text" className="input" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
+        <div className="mt-4">
+          <label htmlFor="cf-text" className="field-label !text-base">Gõ <span className="text-rose-700">{hint}</span> để xác nhận</label>
+          <input id="cf-text" className="input !min-h-[54px] !text-lg font-bold uppercase tracking-wide" value={typed} onChange={(e) => setTyped(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && ok && !busy) void go(); }} autoComplete="off" autoFocus placeholder="XÓA" />
+          {typed.trim() !== '' && !ok && <p className="mt-1 text-sm font-bold text-rose-700">Chưa đúng. Gõ XOA (không cần dấu) cũng được.</p>}
         </div>
       )}
       {error && <p role="alert" className="mt-3 text-sm font-bold text-rose-700">{error}</p>}

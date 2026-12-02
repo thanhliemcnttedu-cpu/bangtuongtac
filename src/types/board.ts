@@ -369,6 +369,8 @@ export interface FilterState {
   search: string;
   title: string; // '' = tất cả
   taskId: string; // '' = tất cả
+  /** Lớp (bảng cả khối): '' = tất cả các lớp. */
+  unitClass: string;
   progress: ProgressFilter;
   time: TimeFilter;
   sessionId: string;

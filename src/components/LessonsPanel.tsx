@@ -461,9 +461,10 @@ export function LessonsPanel({ board, canManage, canSubmit, now, actions }: Prop
                     <button type="button" onClick={actions.onAddLesson} className="btn-primary btn-sm"><Plus className="h-3.5 w-3.5" aria-hidden /> Thêm {w.lessonLower}</button>
                     <button type="button" onClick={() => setAddOpen((v) => !v)} aria-expanded={addOpen} className="btn-ghost btn-sm sm:!hidden"><MoreHorizontal className="h-4 w-4" aria-hidden /> Thêm khác</button>
                     <span className={`contents ${addOpen ? '' : 'max-sm:hidden'}`}>
-                    <button type="button" onClick={() => actions.onAddTask(null)} className="btn-ghost btn-sm"><ListChecks className="h-3.5 w-3.5" aria-hidden /> Giao bài tập / yêu cầu</button>
-                    <button type="button" onClick={() => actions.onAddMaterial(null)} className="btn-ghost btn-sm"><Paperclip className="h-3.5 w-3.5" aria-hidden /> Thêm tài liệu</button>
-                    <button type="button" onClick={() => actions.onAddMaterial(null, { mindmap: true })} className="btn-ghost btn-sm"><Network className="h-3.5 w-3.5" aria-hidden /> Tạo sơ đồ tư duy</button>
+                    {/* Đã có bài học: giao bài, sơ đồ tư duy bấm ngay ở từng bài học; ở đây chỉ giữ tài liệu dùng chung để khỏi lặp nút. */}
+                    {board.lessons.length === 0 && <button type="button" onClick={() => actions.onAddTask(null)} className="btn-ghost btn-sm"><ListChecks className="h-3.5 w-3.5" aria-hidden /> Giao bài tập / yêu cầu</button>}
+                    <button type="button" onClick={() => actions.onAddMaterial(null)} className="btn-ghost btn-sm"><Paperclip className="h-3.5 w-3.5" aria-hidden /> {board.lessons.length === 0 ? 'Thêm tài liệu' : 'Thêm tài liệu chung'}</button>
+                    {board.lessons.length === 0 && <button type="button" onClick={() => actions.onAddMaterial(null, { mindmap: true })} className="btn-ghost btn-sm"><Network className="h-3.5 w-3.5" aria-hidden /> Tạo sơ đồ tư duy</button>}
                     </span>
                   </>
                 )}

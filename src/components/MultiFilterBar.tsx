@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { taskTitle } from '../lib/lessons';
 import { Rows3, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import type { BoardData, CardStatus, FilterState, ProgressFilter, TimeFilter, ViewMode } from '../types/board';
-import { normalize } from '../lib/boardLogic';
+import { classPart, normalize } from '../lib/boardLogic';
 import { LayoutMenu } from './LayoutMenu';
 
 interface Props {
@@ -18,6 +18,8 @@ interface Props {
   allowedViews: ViewMode[];
   /** Số bài đã nộp trong các dòng đang hiển thị (bảng danh sách còn có dòng của người chưa nộp). */
   cardCount: number;
+  /** Học sinh / khách: chỉ còn ô tìm, lọc theo lớp và theo bài tập cho dễ nhìn. */
+  simple?: boolean;
   /** Giáo viên: thao tác với các bài đã tích chọn. */
   bulk?: {
     count: number;
@@ -53,13 +55,34 @@ const TIME_OPTIONS: { value: TimeFilter; label: string }[] = [
 ];
 
 export function MultiFilterBar({
-  board, filters, view, resultCount, onChange, onViewChange, onClear, isFiltered, allowedViews, cardCount, bulk }: Props) {
+  board, filters, view, resultCount, onChange, onViewChange, onClear, isFiltered, allowedViews, cardCount, simple = false, bulk }: Props) {
   const [focused, setFocused] = useState(false);
   // Điện thoại: các ô lọc ẩn sau nút "Bộ lọc" (kèm số điều kiện đang chọn) để không chiếm cả màn hình.
   const [openFilters, setOpenFilters] = useState(false);
-  const activeCount = [filters.title, filters.taskId, filters.progress !== 'all', filters.time !== 'all'].filter(Boolean).length;
+  const activeCount = [filters.title, filters.taskId, filters.unitClass, filters.progress !== 'all', filters.time !== 'all'].filter(Boolean).length;
 
   const titles = useMemo(() => [...new Set(board.cards.map((c) => c.title))], [board.cards]);
+  const isGrade = board.mode === 'classroom' && board.settings.scope === 'grade';
+  // Các lớp có trong bảng cả khối: lấy từ bài đã nộp, danh sách lớp và lớp được giao bài.
+  const classes = useMemo(() => {
+    if (!isGrade) return [];
+    const all = [...board.cards.map((c) => c.unit), ...board.roster.map((x) => x.unit), ...board.tasks.flatMap((t) => t.targetUnits ?? []), filters.unitClass].map(classPart).filter(Boolean);
+    const seen = new Map<string, string>();
+    all.forEach((u) => { if (!seen.has(normalize(u))) seen.set(normalize(u), u); });
+    return [...seen.values()].sort((a, b) => a.localeCompare(b, 'vi', { numeric: true }));
+  }, [isGrade, board.cards, board.roster, board.tasks, filters.unitClass]);
+  const classSelect = isGrade && (
+    <select aria-label="Lọc theo lớp" value={classes.find((u) => normalize(u) === normalize(filters.unitClass)) ?? ''} onChange={(e) => onChange({ unitClass: e.target.value })} className={`input ${filters.unitClass ? '!border-brand-600 font-bold' : ''}`}>
+      <option value="">Tất cả các lớp</option>
+      {classes.map((u) => <option key={u} value={u}>{u}</option>)}
+    </select>
+  );
+  const taskSelect = (
+    <select aria-label="Lọc theo bài tập, yêu cầu" value={filters.taskId} onChange={(e) => onChange({ taskId: e.target.value })} className={`input ${filters.taskId ? '!border-brand-600 font-bold' : ''}`}>
+      <option value="">{board.mode === 'classroom' ? 'Tất cả bài tập / yêu cầu' : 'Tất cả nhiệm vụ'}</option>
+      {board.tasks.map((t) => <option key={t.id} value={t.id}>{taskTitle(board, t)}</option>)}
+    </select>
+  );
 
   // Gợi ý nhanh: tên người nộp và tổ/đội/đơn vị khớp với chữ đang gõ.
   const suggestions = useMemo(() => {
@@ -111,15 +134,22 @@ export function MultiFilterBar({
           <LayoutMenu view={view} allowed={allowedViews} onChange={onViewChange} />
         </div>
 
+        {simple ? (
+          <div className={`grid grid-cols-1 gap-2 sm:grid-cols-3 ${openFilters ? '' : 'max-sm:hidden'}`}>
+            {classSelect}
+            {board.tasks.length > 0 && taskSelect}
+            <button type="button" onClick={onClear} disabled={!isFiltered} className="btn-ghost"><X className="h-4 w-4" aria-hidden /> {isGrade ? 'Xem cả khối' : 'Xóa bộ lọc'}</button>
+          </div>
+        ) : (
         <div className={`grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5 ${openFilters ? '' : 'max-sm:hidden'}`}>
+          {/* Bảng cả khối: lọc theo lớp thay cho lọc theo tên bài (tên bài học sinh tự đặt nên ít dùng). */}
+          {isGrade ? classSelect : (
           <select aria-label="Lọc theo tên bài" value={filters.title} onChange={(e) => onChange({ title: e.target.value })} className="input">
             <option value="">Tất cả tên bài</option>
             {titles.map((t) => <option key={t} value={t}>{t}</option>)}
           </select>
-          <select aria-label="Lọc theo nhiệm vụ" value={filters.taskId} onChange={(e) => onChange({ taskId: e.target.value })} className="input">
-            <option value="">Tất cả nhiệm vụ</option>
-            {board.tasks.map((t) => <option key={t.id} value={t.id}>{taskTitle(board, t)}</option>)}
-          </select>
+          )}
+          {taskSelect}
           <select aria-label="Lọc theo tiến trình" value={filters.progress} onChange={(e) => onChange({ progress: e.target.value as ProgressFilter })} className="input">
             {PROGRESS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
@@ -144,6 +174,7 @@ export function MultiFilterBar({
             </button>
           )}
         </div>
+        )}
 
         {bulk && bulk.shownCount > 0 && (
           <div className={`flex flex-wrap items-center gap-2 rounded-2xl px-3 py-2 text-sm ${bulk.count > 0 ? 'bg-amber-100 ring-1 ring-amber-300' : 'bg-slate-50'}`} role="toolbar" aria-label="Chọn bài để xóa hoặc chuyển">

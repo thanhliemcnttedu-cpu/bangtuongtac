@@ -16,6 +16,7 @@ export const EMPTY_FILTERS: FilterState = {
   search: '',
   title: '',
   taskId: '',
+  unitClass: '',
   progress: 'all',
   time: 'all',
   sessionId: '',
@@ -141,6 +142,7 @@ export function applyFilters(rows: BoardRow[], f: FilterState, board: BoardData,
     if (q && !normalize(r.member.name).includes(q) && !normalize(r.member.unit).includes(q)) return false;
     if (f.title && r.card?.title !== f.title) return false;
     if (f.taskId && r.card?.taskId !== f.taskId) return false;
+    if (f.unitClass && normalize(classPart(r.member.unit)) !== normalize(f.unitClass)) return false;
     if (!matchesProgress(r.progress, f.progress)) return false;
     return matchesTime(r.card, f, board, now);
   });
@@ -180,7 +182,7 @@ export function computeKpis(rows: BoardRow[]): Kpis {
 
 export function isFiltered(f: FilterState): boolean {
   return (
-    f.search !== '' || f.title !== '' || f.taskId !== '' || f.progress !== 'all' || f.time !== 'all'
+    f.search !== '' || f.title !== '' || f.taskId !== '' || f.unitClass !== '' || f.progress !== 'all' || f.time !== 'all'
   );
 }
 

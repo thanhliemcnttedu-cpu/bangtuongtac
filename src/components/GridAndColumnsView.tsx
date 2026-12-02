@@ -152,8 +152,8 @@ export function GridAndColumnsView({ rows, board, mode, ...actions }: Props) {
   if (rows.length === 0) {
     return (
       <div className="glass rounded-3xl p-10 text-center">
-        <p className="text-lg font-extrabold">Không có kết quả phù hợp</p>
-        <p className="mt-1 text-sm text-ink-2">Thử đổi hoặc xóa bớt bộ lọc để xem thêm bài.</p>
+        <p className="text-lg font-extrabold">{board.cards.length === 0 ? 'Chưa có bài nộp nào' : 'Không có bài nào khớp bộ lọc'}</p>
+        <p className="mt-1 text-sm text-ink-2">{board.cards.length === 0 ? 'Bài nộp sẽ hiện ở đây. Bấm nút “Nộp bài” để nộp bài đầu tiên.' : 'Thử chọn lớp khác, bài tập khác hoặc xóa bộ lọc để xem thêm bài.'}</p>
       </div>
     );
   }

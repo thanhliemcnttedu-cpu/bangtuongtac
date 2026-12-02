@@ -1,7 +1,7 @@
 import { DRIVE_MAX_BYTES, gatewayOf } from '../lib/drive';
 import { useEffect, useState } from 'react';
 import type { ClipboardEvent, FormEvent } from 'react';
-import { Send } from 'lucide-react';
+import { CheckCircle2, Send } from 'lucide-react';
 import type { BoardData } from '../types/board';
 import { usePostDraft } from '../hooks/usePostDraft';
 import type { PostDraft } from '../hooks/usePostDraft';
@@ -40,7 +40,8 @@ export function QuickPostModal({ board, initialName = '', initialUnit = '', init
   const isClass = board.mode === 'classroom';
   const { draft, set, addFiles, addLinks, removeFile, removeLink, ingest, attachError } = usePostDraft({
     authorName: initialName, unit: initialUnit, title: '', body: '', files: [], links: [], location: null, poll: null,
-    taskId: initialTaskId ?? board.tasks.find((t) => checkSubmit(t, '', Date.now()).ok || (t.targetUnits ?? []).length > 0)?.id ?? board.tasks[0]?.id ?? '',
+    // Lớp học có từ 2 bài tập trở lên: không chọn sẵn, em phải tự bấm chọn bài mình nộp để khỏi nộp nhầm.
+    taskId: initialTaskId ?? (board.mode === 'classroom' && board.tasks.length > 1 ? '' : undefined) ?? board.tasks.find((t) => checkSubmit(t, '', Date.now()).ok || (t.targetUnits ?? []).length > 0)?.id ?? board.tasks[0]?.id ?? '',
   }, gatewayOf(board.settings) ? { maxFile: DRIVE_MAX_BYTES, maxTotal: DRIVE_MAX_BYTES } : undefined); // có cổng Drive: tệp tới 1 GB
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
@@ -87,8 +88,9 @@ export function QuickPostModal({ board, initialName = '', initialUnit = '', init
       const check = checkSubmit(task, draft.unit, now);
       if (!check.ok) { if (timing && !timing.ok) e.task = check.reason; else e.unit = check.reason; }
     }
+    if (isClass && board.tasks.length > 0 && !task) e.task = 'Em hãy bấm chọn bài em nộp.';
     if (!draft.authorName.trim()) e.authorName = isClass ? 'Vui lòng nhập họ tên hoặc tên nhóm.' : 'Vui lòng nhập họ tên giáo viên.';
-    if (!draft.unit.trim()) e.unit = isClass ? 'Vui lòng nhập tổ / lớp.' : 'Vui lòng nhập trường / đơn vị.';
+    if (!draft.unit.trim()) e.unit = isClass ? (isGrade ? 'Em hãy chọn lớp của em.' : 'Vui lòng nhập tổ / lớp.') : 'Vui lòng nhập trường / đơn vị.';
     // Học sinh nhỏ không bắt buộc đặt tên bài: để trống thì lấy tên bài tập. Giáo viên tập huấn và thăm dò vẫn cần tiêu đề.
     if (!draft.title.trim() && (draft.poll || !isClass)) e.title = draft.poll ? 'Thăm dò cần có câu hỏi.' : 'Vui lòng nhập tiêu đề sản phẩm.';
     return e;
@@ -120,19 +122,24 @@ export function QuickPostModal({ board, initialName = '', initialUnit = '', init
     if (!isEditable(e.target) && text) { e.preventDefault(); ingest([], text); }
   };
 
-  const inp = isClass ? 'input !min-h-[54px] !text-base' : 'input';
+  const inp = isClass ? 'input !min-h-[54px] !text-base [@media(max-height:880px)]:!min-h-[42px]' : 'input';
+  // Ô bắt buộc: dấu sao và chữ "bắt buộc" màu đỏ; ô còn trống thì viền đỏ để em biết phải điền.
+  const req = <span className="ml-1 whitespace-nowrap text-rose-600" aria-hidden>* <span className="rounded-md bg-rose-600 px-1.5 py-0.5 align-middle text-[11px] font-extrabold uppercase tracking-wide text-white">bắt buộc</span></span>;
+  const need = (v: string): string => (v.trim() ? inp : `${inp} !border-rose-400 !bg-rose-50/60`);
+  const taskList = groupTasks(board.lessons, board.tasks).flatMap((g) => g.tasks.map((t) => ({ t, lesson: g.lesson })));
+  const taskCards = isClass && taskList.length >= 1 && taskList.length <= 8;
   const lbl = isClass ? 'field-label !text-base' : 'field-label';
   const mark = (id: keyof Errors) => ({ 'aria-invalid': !!errors[id], 'aria-describedby': errors[id] ? `qp-${id}-err` : undefined });
 
   return (
     <ModalShell title={isClass ? 'Nộp bài của em' : 'Nộp sản phẩm tập huấn'} onClose={onClose} onPaste={onPaste} maxWidth={isClass ? 'max-w-5xl' : 'max-w-4xl'}>
-      <form onSubmit={(e) => void submit(e)} noValidate className="grid grid-cols-1 gap-x-7 gap-y-3 lg:grid-cols-2">
+      <form onSubmit={(e) => void submit(e)} noValidate className="grid grid-cols-1 gap-x-7 gap-y-3 lg:grid-cols-2 [@media(max-height:880px)]:gap-y-2">
         {/* Cột trái: em là ai, nộp bài nào. Cột phải: đính kèm. Máy tính và máy tính bảng vừa một màn hình, không phải cuộn. */}
-        <div className="space-y-3">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="space-y-3 [@media(max-height:880px)]:space-y-1.5">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 [@media(max-height:880px)]:gap-y-1.5">
         <div className={isGrade ? 'order-3 sm:col-span-2' : undefined}>
-          <label htmlFor="qp-name" className={lbl}>{isClass ? 'Em tên là gì? *' : 'Họ tên giáo viên *'}</label>
-          <input id="qp-name" className={inp} value={draft.authorName} onChange={(e) => pickName(e.target.value)} list={roster.length > 0 ? 'qp-roster' : undefined}
+          <label htmlFor="qp-name" className={lbl}>{isClass ? 'Em tên là gì?' : 'Họ tên giáo viên'}{req}</label>
+          <input id="qp-name" required className={need(draft.authorName)} value={draft.authorName} onChange={(e) => pickName(e.target.value)} list={roster.length > 0 ? 'qp-roster' : undefined}
             {...mark('authorName')} autoComplete={roster.length > 0 ? 'off' : 'name'} placeholder={isClass ? 'Ví dụ: Nguyễn Gia Bảo' : 'Ví dụ: Nguyễn Thị Hằng'} />
           {roster.length > 0 && <datalist id="qp-roster">{rosterShown.map((m) => <option key={m.name + m.unit} value={m.name}>{m.unit}</option>)}</datalist>}
           {nameUnknown && <p className="mt-1 text-xs font-bold text-amber-800">{isClass ? 'Em chưa thấy tên trong danh sách lớp. Em bấm vào ô và chọn đúng tên của em để cô ghi nhận bài nhé.' : 'Chưa thấy tên trong danh sách. Hãy chọn đúng tên trong gợi ý để được ghi nhận.'}</p>}
@@ -141,14 +148,14 @@ export function QuickPostModal({ board, initialName = '', initialUnit = '', init
         {isGrade ? (
           <>
             <div className="order-1">
-              <label htmlFor="qp-unit" className={lbl}>Em học lớp nào? *</label>
+              <label htmlFor="qp-unit" className={lbl}>Em học lớp nào?{req}</label>
               {classChoices.length > 0 ? (
-                <select id="qp-unit" className={inp} value={lop} onChange={(e) => setUnitParts(e.target.value, to)} {...mark('unit')}>
+                <select id="qp-unit" required className={need(lop)} value={lop} onChange={(e) => setUnitParts(e.target.value, to)} {...mark('unit')}>
                   <option value="">Chọn lớp của em…</option>
                   {classChoices.map((u) => <option key={u} value={u}>{u}</option>)}
                 </select>
               ) : (
-                <input id="qp-unit" className={inp} value={lop} onChange={(e) => setUnitParts(e.target.value, to)} {...mark('unit')} placeholder="Ví dụ: Lớp 4A" />
+                <input id="qp-unit" required className={need(lop)} value={lop} onChange={(e) => setUnitParts(e.target.value, to)} {...mark('unit')} placeholder="Ví dụ: Lớp 4A" />
               )}
               {errors.unit && <p id="qp-unit-err" className="mt-1 text-xs font-bold text-rose-700" role="alert">{errors.unit}</p>}
             </div>
@@ -159,24 +166,47 @@ export function QuickPostModal({ board, initialName = '', initialUnit = '', init
           </>
         ) : (
         <div>
-          <label htmlFor="qp-unit" className={lbl}>{isClass ? (board.settings.scope === 'grade' ? 'Em học lớp nào? *' : 'Em học tổ nào? *') : 'Trường / Đơn vị *'}</label>
+          <label htmlFor="qp-unit" className={lbl}>{isClass ? 'Em học tổ nào?' : 'Trường / Đơn vị'}{req}</label>
           {targets.length > 0 ? (
-            <select id="qp-unit" className={inp} value={draft.unit} onChange={(e) => set('unit', e.target.value)} {...mark('unit')}>
+            <select id="qp-unit" required className={need(draft.unit)} value={draft.unit} onChange={(e) => set('unit', e.target.value)} {...mark('unit')}>
               <option value="">{isClass ? 'Chọn tổ / nhóm được giao…' : 'Chọn đơn vị được giao…'}</option>
               {targets.map((u) => <option key={u} value={u}>{u}</option>)}
             </select>
           ) : (
-            <input id="qp-unit" className={inp} value={draft.unit} onChange={(e) => set('unit', e.target.value)}
+            <input id="qp-unit" required className={need(draft.unit)} value={draft.unit} onChange={(e) => set('unit', e.target.value)}
               {...mark('unit')} placeholder={isClass ? (board.settings.scope === 'grade' ? 'Ví dụ: Lớp 4A – Tổ 2' : 'Ví dụ: Tổ 2 – Lớp 4A') : 'Ví dụ: TH Kim Đồng'} />
           )}
           {errors.unit && <p id="qp-unit-err" className="mt-1 text-xs font-bold text-rose-700" role="alert">{errors.unit}</p>}
         </div>
         )}
         </div>
-        <div className={`grid grid-cols-1 gap-3 ${board.tasks.length > 0 ? 'sm:grid-cols-2' : ''}`}>
-          {board.tasks.length > 0 && <div>
-            <label htmlFor="qp-task" className={lbl}>{isClass ? 'Em nộp bài nào?' : 'Chủ đề / Nhiệm vụ'}</label>
-            <select id="qp-task" className={inp} value={draft.taskId} onChange={(e) => pickTask(e.target.value)} {...mark('task')}>
+        {taskCards && (
+          <fieldset id="qp-task" tabIndex={-1} className="outline-none" {...mark('task')}>
+            <legend className={lbl}>Em nộp bài nào?{req}</legend>
+            <div className="grid max-h-[232px] grid-cols-1 gap-2 overflow-y-auto pr-1">
+              {taskList.map(({ t, lesson }, i) => {
+                const chk = checkSubmit(t, draft.unit, now);
+                const on = draft.taskId === t.id;
+                return (
+                  <label key={t.id} className={`flex min-h-[52px] cursor-pointer items-center gap-3 rounded-2xl border-2 px-3 py-2 transition [@media(max-height:880px)]:min-h-[44px] [@media(max-height:880px)]:py-1 ${on ? 'border-brand-600 bg-brand-50 shadow-soft' : !draft.taskId ? 'border-rose-300 bg-white hover:border-brand-400' : 'border-brand-200 bg-white hover:border-brand-400'} ${chk.ok ? '' : 'opacity-60'}`}>
+                    <input type="radio" name="qp-task" className="sr-only" checked={on} onChange={() => pickTask(t.id)} />
+                    <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-extrabold ${on ? 'bg-brand-600 text-white' : 'bg-brand-100 text-brand-800'}`}>{on ? <CheckCircle2 className="h-5 w-5" aria-hidden /> : i + 1}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block break-words text-base font-extrabold leading-snug text-ink">{t.label}</span>
+                      <span className="block text-xs text-ink-2">{lesson ? lesson.title : 'Bài tập chung'}{t.dueAt ? ` · Hạn: ${formatDateTime(t.dueAt)}` : ''}{!chk.ok ? ` · ${chk.reason}` : ''}</span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+            {errors.task && <p id="qp-task-err" className="mt-1 text-sm font-bold text-rose-700" role="alert">{errors.task}</p>}
+          </fieldset>
+        )}
+        <div className={`grid grid-cols-1 gap-3 ${board.tasks.length > 0 && !taskCards ? 'sm:grid-cols-2' : ''}`}>
+          {board.tasks.length > 0 && !taskCards && <div>
+            <label htmlFor="qp-task" className={lbl}>{isClass ? <>Em nộp bài nào?{req}</> : 'Chủ đề / Nhiệm vụ'}</label>
+            <select id="qp-task" className={isClass ? need(draft.taskId) : inp} value={draft.taskId} onChange={(e) => pickTask(e.target.value)} {...mark('task')}>
+              {isClass && !draft.taskId && <option value="">Chọn bài em nộp…</option>}
               {groupTasks(board.lessons, board.tasks).filter((g) => g.tasks.length > 0).map(({ lesson, tasks }) => (
                 lesson ? (
                   <optgroup key={lesson.id} label={lesson.title}>
@@ -194,7 +224,7 @@ export function QuickPostModal({ board, initialName = '', initialUnit = '', init
             {errors.title && <p id="qp-title-err" className="mt-1 text-xs font-bold text-rose-700" role="alert">{errors.title}</p>}
           </div>
         </div>
-        {task && (task.instructions || task.dueAt || timing) && (
+        {task && (task.instructions || task.dueAt || (timing && (!timing.ok || timing.late)) || taskPhase(task, now) === 'soon') && (
           <div className="space-y-1 rounded-2xl bg-brand-50/70 p-3 text-xs text-ink-2" aria-live="polite">
             {task.instructions && <TaskNote text={task.instructions} className="text-sm text-ink" />}
             {task.dueAt && <p>Hạn nộp: <b>{formatDateTime(task.dueAt)}</b> ({countdown(task.dueAt, now)})</p>}
@@ -205,7 +235,7 @@ export function QuickPostModal({ board, initialName = '', initialUnit = '', init
         )}
         <div>
           <span id="qp-body-label" className={`${lbl} block`}>{isClass ? 'Em muốn viết thêm gì không?' : 'Nội dung'} <span className="font-normal text-ink-2">(không bắt buộc)</span></span>
-          <RichEditor labelledBy="qp-body-label" value={draft.body} onChange={(v) => set('body', v)} placeholder="Viết hoặc dán nội dung bài nộp…" minHeight={isClass ? 110 : 96} large={isClass} />
+          <RichEditor labelledBy="qp-body-label" value={draft.body} onChange={(v) => set('body', v)} placeholder="Viết hoặc dán nội dung bài nộp…" minHeight={taskCards ? 56 : isClass ? 110 : 96} large={isClass} />
         </div>
 
         </div>
@@ -228,6 +258,13 @@ export function QuickPostModal({ board, initialName = '', initialUnit = '', init
 
         {/* Trên điện thoại nút Nộp bài dính ở đáy hộp: em không phải cuộn xuống tận cuối mới tìm thấy. */}
         <div className="sticky bottom-0 z-10 -mx-5 -mb-5 flex justify-end gap-2 border-t border-brand-100 bg-white/95 px-5 py-3 backdrop-blur max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:static lg:col-span-2 lg:m-0 lg:border-0 lg:bg-transparent lg:p-0 lg:pt-1">
+          {isClass && (
+            <p className="mr-auto min-w-0 self-center text-sm text-ink-2 max-lg:hidden" aria-live="polite">
+              {task && draft.authorName.trim() && draft.unit.trim()
+                ? <>Em sắp nộp: <b className="text-ink">{task.label}</b> · <b className="text-ink">{draft.unit}</b> · <b className="text-ink">{draft.authorName.trim()}</b>. Em xem lại cho đúng rồi bấm Nộp bài.</>
+                : <span className="font-bold text-rose-700">Còn thiếu: {[!draft.unit.trim() && (isGrade ? 'lớp' : 'tổ'), !draft.authorName.trim() && 'họ tên', board.tasks.length > 0 && !task && 'chọn bài nộp'].filter(Boolean).join(', ')}.</span>}
+            </p>
+          )}
           <button type="button" onClick={onClose} className={isClass ? 'btn-ghost !min-h-[54px] !px-6 text-base' : 'btn-ghost'}>Hủy</button>
           <button type="submit" disabled={busy} className={isClass ? 'btn-primary !min-h-[54px] !px-8 text-lg' : 'btn-primary'}><Send className="h-4 w-4" aria-hidden /> {busy ? (upload && upload.total > 0 && upload.done < upload.total ? `Đang tải tệp ${upload.done + 1}/${upload.total}…` : 'Đang gửi…') : 'Nộp bài'}</button>
           {busy && upload && upload.total > 1 && <progress className="h-2 w-full accent-brand-600" value={upload.done} max={upload.total} aria-label="Tiến độ tải tệp" />}
